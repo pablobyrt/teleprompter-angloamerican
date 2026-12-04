@@ -5,6 +5,14 @@ Esta es la **primera versión jugable (0.1)**: Campaña I, misión **«El nacimi
 
 > El juego distingue siempre entre **hechos documentados**, **interpretaciones historiográficas** y **elementos de jugabilidad**. Los nombres de los habitantes, el lof vecino y el calendario son ficticios.
 
+![Asentamiento inicial](docs/captura-dia.png)
+
+| Invierno con temporal | Lof vecino (IA) | Noche de otoño |
+|---|---|---|
+| ![](docs/captura-invierno.png) | ![](docs/captura-lof-vecino.png) | ![](docs/captura-noche.png) |
+
+*Capturas tomadas con renderizado por software (sin GPU); en un navegador con aceleración gráfica la imagen es más nítida.*
+
 ## Requisitos
 
 - Node.js 20 o superior (probado con Node 22) y npm.
