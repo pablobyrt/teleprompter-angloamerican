@@ -1,0 +1,13 @@
+{
+  "_note": "Perfiles de diseño para campañas futuras. Describen adaptaciones económicas y territoriales; no son rasgos de carácter. La IA usa parámetros de situación (necesidades, excedentes, relación), no estereotipos.",
+  "mapuche":      { "name": "Mapuche",          "territory": "Centro-sur", "economy": ["agricultura", "recolección", "caza", "pesca", "crianza de chilihueque"], "housing": "ruka", "playable": true },
+  "aymara":       { "name": "Aymara",           "territory": "Altiplano", "economy": ["pastoreo de llamas y alpacas", "cultivo en terrazas", "papa", "quínoa"], "housing": "casa de piedra y adobe", "playable": false },
+  "lickanantay":  { "name": "Lickanantay",      "territory": "Oasis de Atacama", "economy": ["agricultura de oasis", "riego", "caravanas"], "housing": "adobe y piedra", "playable": false },
+  "diaguita":     { "name": "Diaguita",         "territory": "Valles transversales", "economy": ["agricultura con riego", "alfarería", "pastoreo"], "housing": "piedra y quincha", "playable": false },
+  "chango":       { "name": "Chango",           "territory": "Costa norte y centro", "economy": ["pesca", "caza de lobos marinos", "balsas de cuero de lobo marino"], "housing": "toldos", "playable": false },
+  "selknam":      { "name": "Selk'nam",         "territory": "Tierra del Fuego", "economy": ["caza de guanaco", "recolección"], "housing": "toldo de pieles", "playable": false },
+  "yagan":        { "name": "Yagán",            "territory": "Canales del Cabo de Hornos", "economy": ["navegación en canoa", "recolección de mariscos", "caza marina"], "housing": "choza de ramas", "playable": false },
+  "kawesqar":     { "name": "Kawésqar",         "territory": "Canales patagónicos occidentales", "economy": ["navegación en canoa", "caza marina", "recolección"], "housing": "choza de ramas y pieles", "playable": false },
+  "rapanui":      { "name": "Rapa Nui",         "territory": "Rapa Nui", "economy": ["cultivo de camote (kumara)", "pesca", "crianza de aves"], "housing": "hare paenga", "playable": false },
+  "chinchorro":   { "name": "Cultura Chinchorro","territory": "Costa de Arica y Tarapacá", "economy": ["pesca", "recolección marina"], "housing": "campamentos costeros", "playable": false }
+}

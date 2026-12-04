@@ -1,0 +1,18 @@
+{
+  "food":      { "name": "Alimentos",     "icon": "🌽", "color": "#d9a441", "era": "all", "description": "Cosechas, pesca, caza, frutos y piñones. Cada habitante consume alimento a diario." },
+  "wood":      { "name": "Madera",        "icon": "🪵", "color": "#8a5a32", "era": "all", "description": "Se obtiene talando árboles de bosque nativo. Base de la construcción y combustible del fogón." },
+  "stone":     { "name": "Piedra",        "icon": "🪨", "color": "#9a9a92", "era": "all", "description": "Afloramientos rocosos. Se usa en fogones, almacenes y para fabricar herramientas." },
+  "clay":      { "name": "Greda",         "icon": "🏺", "color": "#b5653a", "era": "all", "description": "Arcilla de las riberas. Materia prima de la alfarería y de las vasijas de almacenamiento." },
+  "fibers":    { "name": "Fibras",        "icon": "🌾", "color": "#c2b26b", "era": "all", "description": "Totora y pajas de las orillas. Se usan para techumbres, cestería y redes." },
+  "tools":     { "name": "Herramientas",  "icon": "🪓", "color": "#6f7f8c", "era": "all", "description": "Producidas en el taller a partir de madera y piedra. Aceleran el trabajo y son requeridas por algunos edificios." },
+  "knowledge": { "name": "Conocimiento",  "icon": "📜", "color": "#7fa7c9", "era": "all", "description": "Saberes transmitidos oralmente en torno al fogón. Permite desarrollar nuevas técnicas." },
+  "water":     { "name": "Agua",          "icon": "💧", "color": "#4f8fbf", "era": "future", "description": "Recurso clave en campañas del norte. En el sur lluvioso de esta misión es abundante y no se contabiliza." },
+  "copper":    { "name": "Cobre",         "icon": "🟠", "era": "future", "description": "Disponible en campañas posteriores." },
+  "iron":      { "name": "Hierro",        "icon": "⚙️", "era": "future", "description": "Disponible en campañas posteriores." },
+  "gold":      { "name": "Oro",           "icon": "🟡", "era": "future", "description": "Disponible en campañas posteriores." },
+  "silver":    { "name": "Plata",         "icon": "⚪", "era": "future", "description": "Disponible en campañas posteriores." },
+  "coal":      { "name": "Carbón",        "icon": "⬛", "era": "future", "description": "Disponible en campañas posteriores." },
+  "saltpeter": { "name": "Salitre",       "icon": "🧂", "era": "future", "description": "Disponible en campañas posteriores." },
+  "electricity": { "name": "Electricidad","icon": "⚡", "era": "future", "description": "Disponible en campañas posteriores." },
+  "money":     { "name": "Dinero",        "icon": "🪙", "era": "future", "description": "Disponible en campañas posteriores." }
+}
