@@ -55,4 +55,4 @@ export const useUI = create<UIState>(set => ({
   set: p => set(p),
 }));
 
-export function saveSettings(s: Settings) { localStorage.setItem('ctn-settings', JSON.stringify(s)); useUI.getState().set({ settings: s }); }
+export function saveSettings(s: Settings) { try { localStorage.setItem('ctn-settings', JSON.stringify(s)); } catch { /* storage unavailable */ } useUI.getState().set({ settings: s }); }

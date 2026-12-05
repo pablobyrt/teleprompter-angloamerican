@@ -25,8 +25,7 @@ export function mountGame(canvas: HTMLCanvasElement, overlay: HTMLCanvasElement)
       useUI.getState().set({ screen: 'game' });
     } catch (e) {
       console.error(e);
-      useUI.getState().set({ screen: 'menu', loadingText: '' });
-      alert('No se pudo iniciar el juego: ' + (e as Error).message + '\nVerifica que tu navegador soporte WebGL.');
+      useUI.getState().set({ screen: 'menu', loadingText: 'No se pudo iniciar el juego: ' + (e as Error).message + '. Verifica que tu navegador soporte WebGL.' });
     }
   }, 50);
 }

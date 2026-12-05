@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useUI } from '../store/gameStore';
 import { getGame } from './session';
 import { BUILDINGS } from '../world/defs';
@@ -94,6 +95,8 @@ function BuildingPanel() {
   const set = useUI(s => s.set);
   const g = getGame();
   const own = b.owner === 'player';
+  const [confirmId, setConfirmId] = useState<number | null>(null);
+  const confirming = confirmId === b.id;
   return (
     <div className="sel-building">
       <div className="sel-info">
@@ -112,7 +115,8 @@ function BuildingPanel() {
         {!b.done && <button onClick={() => g?.assignIdleTo(b.id)}>+ Enviar constructor</button>}
         {b.done && b.hp < b.maxHp && <button onClick={() => g?.assignIdleTo(b.id)}>🔧 Enviar a reparar</button>}
         <button onClick={() => set({ panel: 'encyclopedia', encyclopediaEntry: BUILDINGS[b.type].encyclopedia })}>📖 Historia</button>
-        <button className="danger" onClick={() => { if (confirm(b.done ? '¿Desmantelar este edificio? Recuperas el 25% de los materiales.' : '¿Cancelar la obra? Recuperas el 75% de los materiales.')) g?.demolishSelected(); }}>{b.done ? 'Desmantelar' : 'Cancelar obra'}</button>
+        <button className="danger" onClick={() => { if (confirming) { setConfirmId(null); g?.demolishSelected(); } else setConfirmId(b.id); }} onBlur={() => setConfirmId(null)}>
+          {confirming ? (b.done ? '¿Seguro? Recuperas 25%' : '¿Seguro? Recuperas 75%') : b.done ? 'Desmantelar' : 'Cancelar obra'}</button>
       </div>}
     </div>
   );

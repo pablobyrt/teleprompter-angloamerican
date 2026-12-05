@@ -165,13 +165,14 @@ export function SettingsPanel() {
 
 function GameMenu() {
   const set = useUI(s => s.set);
+  const [sure, setSure] = useState(false);
   return (
     <div className="gamemenu">
       <button className="menu-btn" onClick={() => set({ panel: 'none' })}>Continuar</button>
       <button className="menu-btn" onClick={() => set({ panel: 'save' })}>Guardar / cargar</button>
       <button className="menu-btn" onClick={() => set({ panel: 'settings' })}>Ajustes</button>
       <button className="menu-btn" onClick={() => set({ panel: 'help' })}>Controles</button>
-      <button className="menu-btn" onClick={() => { if (confirm('¿Salir al menú principal? Se perderá el progreso no guardado.')) quitToMenu(); }}>Salir al menú principal</button>
+      <button className="menu-btn" onClick={() => { if (sure) quitToMenu(); else setSure(true); }}>{sure ? 'Confirmar: se perderá lo no guardado' : 'Salir al menú principal'}</button>
     </div>
   );
 }
