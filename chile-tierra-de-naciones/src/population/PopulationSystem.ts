@@ -1,6 +1,6 @@
 import type { World } from '../world/World';
 import type { OwnerId } from '../world/types';
-import { DAY_LENGTH } from '../world/Time';
+import { RATE_PERIOD } from '../world/Time';
 
 /**
  * Needs, consumption, indicators, growth and mortality of each community.
@@ -18,9 +18,9 @@ export function updatePopulation(world: World, owner: OwnerId, dt: number) {
   if (pop === 0) return;
 
   // --- consumption: 2 food / person / day (more in winter); spoilage of stored food
-  const eat = pop * (2 / DAY_LENGTH) * dt * (winter ? 1.25 : 1) * diff * world.mult(owner, 'consumption');
+  const eat = pop * (2 / RATE_PERIOD) * dt * (winter ? 1.25 : 1) * diff * world.mult(owner, 'consumption');
   s.food = Math.max(0, s.food - eat);
-  const spoil = s.food * (0.012 / DAY_LENGTH) * dt * world.mult(owner, 'spoilage') * (world.cal.season === 1 ? 1.5 : 1);
+  const spoil = s.food * (0.012 / RATE_PERIOD) * dt * world.mult(owner, 'spoilage') * (world.cal.season === 1 ? 1.5 : 1);
   s.food = Math.max(0, s.food - spoil);
   const starving = s.food <= 0.01;
 
@@ -28,7 +28,7 @@ export function updatePopulation(world: World, owner: OwnerId, dt: number) {
   const needHeat = winter || (world.cal.season === 2 && world.cal.isNight);
   let cold = false;
   if (needHeat) {
-    const burn = pop * (0.5 / DAY_LENGTH) * dt * (winter ? 1 : 0.5) * diff;
+    const burn = pop * (0.5 / RATE_PERIOD) * dt * (winter ? 1 : 0.5) * diff;
     if (s.wood >= burn) s.wood -= burn; else { s.wood = 0; cold = true; }
   }
 
@@ -77,7 +77,7 @@ export function updatePopulation(world: World, owner: OwnerId, dt: number) {
   } else f.growth = Math.max(0, f.growth - dt * 0.002);
 
   // --- mortality under severe hardship
-  if (I.health < 22 && pop > 0 && world.random() < (dt / DAY_LENGTH) * 0.6 * ((22 - I.health) / 22)) {
+  if (I.health < 22 && pop > 0 && world.random() < (dt / RATE_PERIOD) * 0.6 * ((22 - I.health) / 22)) {
     const victim = units[Math.floor(world.random() * units.length)];
     const name = victim.unit!.name;
     for (const b of world.buildings(owner)) { const w = b.building!.workers; const i = w.indexOf(victim.id); if (i >= 0) w.splice(i, 1); }

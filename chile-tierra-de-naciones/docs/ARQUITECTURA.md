@@ -80,6 +80,6 @@ El estado completo es JSON plano; el terreno se regenera desde la semilla. Se gu
 
 `npm test` ejecuta:
 - `tests/simulation.test.ts`: generación del escenario, río y vados conectados, recolección, construcción por etapas, reglas de ubicación, crecimiento de la IA, evaluación de intercambios, tecnologías, crecimiento de población, serialización y restauración.
-- `tests/mission.test.ts`: un jugador automatizado completa la misión 1 y se verifica que la duración esté entre 15 y 30 minutos de juego.
+- `tests/mission.test.ts`: un jugador automatizado completa la misión 1 (unos 24 minutos) y se verifica que la duración esté entre 15 y 30 minutos de juego. Calendario: 1 día = 2 min de juego, 3 días por estación, año de 24 min (`world/Time.ts`); los consumos se miden por cada 60 s (`RATE_PERIOD`), independientes del calendario.
 
 `window.__ctn` expone `getGame`, `useUI` y `simulate` para pruebas de extremo a extremo con Playwright.

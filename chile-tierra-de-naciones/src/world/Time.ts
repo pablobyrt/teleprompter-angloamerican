@@ -1,6 +1,8 @@
-/** Calendar: compressed time. 1 day = 60 game seconds, 4 days per season, 4 seasons per year. */
-export const DAY_LENGTH = 60;
-export const DAYS_PER_SEASON = 4;
+/** Calendar: compressed time. 1 day = 120 game seconds, 3 days per season, 4 seasons per year (24-minute year). */
+export const DAY_LENGTH = 120;
+export const DAYS_PER_SEASON = 3;
+/** Balance unit: consumption, spoilage and regrowth rates are expressed per this many seconds, independent of the calendar. */
+export const RATE_PERIOD = 60;
 export const SEASON_LENGTH = DAY_LENGTH * DAYS_PER_SEASON;
 export const YEAR_LENGTH = SEASON_LENGTH * 4;
 export const SEASON_NAMES = ['Primavera', 'Verano', 'Otoño', 'Invierno'];

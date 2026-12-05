@@ -8,7 +8,7 @@ import { updateDiplomacy } from '../ai/Diplomacy';
 import { updateWeather } from './Weather';
 import { updateEvents } from './Events';
 import { updateMissions } from '../missions/MissionSystem';
-import { DAY_LENGTH, SEASON_NAMES } from './Time';
+import { RATE_PERIOD, SEASON_NAMES } from './Time';
 
 /**
  * Fixed-order system pipeline. Pure simulation: no DOM, no Three.js.
@@ -64,6 +64,6 @@ function regrowNodes(world: World, dt: number) {
     if (!n || !n.regrow || n.amount >= n.max) continue;
     if (s === 3 && n.type !== 'reeds') continue;
     if (n.type === 'araucaria' && s !== 1 && s !== 2) continue; // cones mature through summer into autumn
-    n.amount = Math.min(n.max, n.amount + (n.regrow / DAY_LENGTH) * dt);
+    n.amount = Math.min(n.max, n.amount + (n.regrow / RATE_PERIOD) * dt);
   }
 }
