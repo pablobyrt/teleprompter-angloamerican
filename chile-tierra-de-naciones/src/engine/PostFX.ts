@@ -9,7 +9,7 @@ import type { Quality } from './Renderer';
 
 /** Colour grade in linear HDR, before tone mapping: gentle contrast, saturation, warm highlights and a vignette. */
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, saturation: { value: 1.08 }, contrast: { value: 1.06 }, warmth: { value: 0.035 }, vignette: { value: 0.32 } },
+  uniforms: { tDiffuse: { value: null }, saturation: { value: 1.06 }, contrast: { value: 1.08 }, warmth: { value: 0.04 }, vignette: { value: 0.32 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
     uniform sampler2D tDiffuse; uniform float saturation, contrast, warmth, vignette; varying vec2 vUv;

@@ -5,7 +5,7 @@ import { Noise2D } from '../world/rng';
 
 const C = (hex: number) => new THREE.Color(hex);
 const PALETTE = {
-  meadow: C(0x6f7f3e), meadowDry: C(0x8c8a4c), forest: C(0x3f4f27), soil: C(0x6a5638), shore: C(0x8a7a58),
+  meadow: C(0x6a8236), meadowDry: C(0x9c9450), forest: C(0x3d5426), soil: C(0x7a6240), shore: C(0x948461), path: C(0x9c8460),
   riverbed: C(0x4b4636), rock: C(0x77736a), rockDark: C(0x5a5750), snow: C(0xe9ecef), mud: C(0x5b4a33),
 };
 const SEASON_TINT = [C(0xffffff), C(0xfff1d6), C(0xf4dcc0), C(0xd8dde0)];
@@ -26,6 +26,9 @@ export class TerrainMesh {
   private season = -1;
   private exploredCount = -1;
   private waterUniforms = { uTime: { value: 0 } };
+  private wear: Float32Array | null = null;
+  private snowNoise: Float32Array;
+  private lastIsExplored: ((i: number, j: number) => boolean) | null = null;
 
   constructor(private t: TerrainData) {
     const N = t.size, W = N + 1;
@@ -51,7 +54,7 @@ export class TerrainMesh {
       else if (b === Biome.Snow) tmp.copy(PALETTE.snow).lerp(PALETTE.rock, Math.max(0, 0.25 + n1 * 0.6));
       else if (b === Biome.Rock) tmp.copy(PALETTE.rock).lerp(PALETTE.rockDark, 0.5 + n2 * 0.5);
       else {
-        tmp.copy(PALETTE.meadow).lerp(PALETTE.meadowDry, Math.max(0, n1 * 0.9 + 0.2 - fert * 0.3));
+        tmp.copy(PALETTE.meadow).lerp(PALETTE.meadowDry, THREE.MathUtils.clamp(n1 * 1.4 + 0.15 - fert * 0.35, 0, 0.9));
         tmp.lerp(PALETTE.forest, Math.min(1, fd * 1.1));
         if (n2 > 0.35) tmp.lerp(PALETTE.soil, (n2 - 0.35) * 0.8);
       }
@@ -68,6 +71,8 @@ export class TerrainMesh {
     geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
     geo.setIndex(idx);
+    this.snowNoise = new Float32Array(W * W);
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) this.snowNoise[j * W + i] = noise.fbm(i * 0.11 + 40, j * 0.11 - 17, 3) * 0.5 + 0.5;
     geo.computeVertexNormals();
     // steep slopes show bare rock and earth; low-frequency variation breaks up large flat areas
     const nrm = geo.attributes.normal.array as Float32Array;
@@ -114,13 +119,15 @@ export class TerrainMesh {
         .replace('#include <color_fragment>', `#include <color_fragment>
           float ground = texture2D(uHeights, (vWPos.xz + 0.5) / uSize).r;
           float depth = max(0.0, uLevel - ground);
-          vec3 shallow = vec3(0.16, 0.24, 0.18), deep = vec3(0.025, 0.07, 0.09);
-          diffuseColor.rgb = mix(shallow, deep, smoothstep(0.0, 1.4, depth));
+          vec3 shallow = vec3(0.12, 0.34, 0.36), deep = vec3(0.01, 0.07, 0.16);
+          float caust = pow(abs(sin(vWPos.x * 2.1 + uTime * 0.9 + sin(vWPos.z * 1.7 + uTime * 0.6)) * sin(vWPos.z * 2.3 - uTime * 0.7 + sin(vWPos.x * 1.3))), 6.0);
+          diffuseColor.rgb = mix(shallow, deep, smoothstep(0.0, 1.6, depth));
+          diffuseColor.rgb += caust * 0.12 * (1.0 - smoothstep(0.0, 1.0, depth));
           float wave = sin(depth * 38.0 - uTime * 1.6 + sin(vWPos.x * 0.7 + uTime * 0.3) * 2.0);
           float foam = smoothstep(0.16, 0.0, depth) * (0.35 + 0.35 * wave);
           foam = max(foam, smoothstep(0.04, 0.0, depth) * 0.8);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.82), clamp(foam, 0.0, 1.0) * 0.6);
-          diffuseColor.a = mix(0.4, 0.95, smoothstep(0.0, 0.9, depth)) + foam * 0.25;`);
+          diffuseColor.a = mix(0.3, 0.93, smoothstep(0.0, 1.1, depth)) + foam * 0.25;`);
     };
     const wgeo = new THREE.PlaneGeometry(MAP_SIZE + 40, MAP_SIZE + 40, 1, 1);
     wgeo.rotateX(-Math.PI / 2);
@@ -143,7 +150,12 @@ export class TerrainMesh {
     }
   }
 
+  /** Worn ground where people walk often (0..1 per vertex); the terrain turns into dirt paths. */
+  setWear(wear: Float32Array) { this.wear = wear; if (this.lastIsExplored) this.recolor(this.lastIsExplored); }
+
   private recolor(isExplored: (i: number, j: number) => boolean) {
+    this.lastIsExplored = isExplored;
+    const pathCol = PALETTE.path;
     const N = this.t.size, W = N + 1;
     const tint = SEASON_TINT[this.season] ?? SEASON_TINT[0];
     const snow = PALETTE.snow;
@@ -154,8 +166,14 @@ export class TerrainMesh {
       const f = ex ? 1 : 0.22;
       let r = this.baseColors[k * 3] * tint.r, g = this.baseColors[k * 3 + 1] * tint.g, b = this.baseColors[k * 3 + 2] * tint.b;
       const h = pos[k * 3 + 1];
+      if (this.wear && h > WATER_LEVEL + 0.1) {
+        const wv = Math.min(0.85, this.wear[k] * 1.4);
+        if (wv > 0.02) { r += (pathCol.r - r) * wv; g += (pathCol.g - g) * wv; b += (pathCol.b - b) * wv; }
+      }
       if (this.snowAmount > 0 && h > 0.4) {
-        const s = Math.min(1, this.snowAmount * (0.55 + Math.min(0.45, h * 0.04)) * (0.75 + ((i * 7 + j * 13) % 10) * 0.025));
+        // patches: snow settles first where the noise is high and spreads as the winter advances
+        const cover = this.snowAmount * (1 + Math.min(0.5, h * 0.04)) * 0.78 - this.snowNoise[k] * 0.9;
+        const s = THREE.MathUtils.clamp(cover * 4, 0, 1) * (this.wear ? 1 - Math.min(0.6, this.wear[k]) : 1);
         r += (snow.r - r) * s; g += (snow.g - g) * s; b += (snow.b - b) * s;
       }
       this.colors[k * 3] = r * f; this.colors[k * 3 + 1] = g * f; this.colors[k * 3 + 2] = b * f;

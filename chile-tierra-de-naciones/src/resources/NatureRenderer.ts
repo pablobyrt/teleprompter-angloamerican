@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { World } from '../world/World';
 import type { Entity } from '../world/types';
 import { paint, merge, at, jitterVerts, addWind } from '../engine/geom';
-import { Biome, MAP_SIZE } from '../terrain/TerrainGenerator';
+import { Biome, MAP_SIZE, WATER_LEVEL } from '../terrain/TerrainGenerator';
 import { Rng } from '../world/rng';
 
 type Key = string;
@@ -53,8 +53,42 @@ function treeGeometries(): Record<Key, [THREE.BufferGeometry, THREE.BufferGeomet
   return lib;
 }
 
+/** Rock with moss on its upper faces (vertex colours by face normal). */
+function mossyRock(r: number, seed: number, sy = 0.75): THREE.BufferGeometry {
+  const g = jitterVerts(at(new THREE.IcosahedronGeometry(r, 1), 0, r * sy * 0.45, 0, 1.15, sy, 1), r * 0.22, seed).toNonIndexed();
+  g.computeVertexNormals();
+  const pos = g.attributes.position, n = pos.count;
+  const col = new Float32Array(n * 3);
+  const stone = new THREE.Color(0x857f74), dark = new THREE.Color(0x5e5a52), moss = new THREE.Color(0x48552a), moss2 = new THREE.Color(0x5e6630);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), fn = new THREE.Vector3(), tmp = new THREE.Color();
+  let s = seed * 7919;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  for (let i = 0; i < n; i += 3) {
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    fn.subVectors(b, a).cross(c.clone().sub(a)).normalize();
+    const up = fn.y;
+    tmp.copy(stone).lerp(dark, rnd() * 0.5 + (up < 0 ? 0.3 : 0));
+    if (up > 0.55) tmp.lerp(rnd() > 0.5 ? moss : moss2, Math.min(1, (up - 0.55) * 2.0) * (0.45 + rnd() * 0.45));
+    for (let k = 0; k < 3; k++) { col[(i + k) * 3] = tmp.r; col[(i + k) * 3 + 1] = tmp.g; col[(i + k) * 3 + 2] = tmp.b; }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+function mergeRocks(list: [number, number, number, number][]): THREE.BufferGeometry {
+  return merge(list.map(([r, x, z, seed]) => at(mossyRock(r, seed), x, 0, z)));
+}
+
 function propGeometries(): Record<Key, THREE.BufferGeometry> {
   const lib: Record<Key, THREE.BufferGeometry> = {};
+  lib['shoreRock'] = mergeRocks([[0.7, 0, 0, 1], [0.45, 0.6, 0.25, 2], [0.32, -0.45, 0.4, 3]]);
+  lib['shoreRock2'] = mergeRocks([[0.9, 0, 0, 4], [0.38, -0.7, -0.3, 5]]);
+  lib['shoreRock3'] = mergeRocks([[0.5, 0, 0, 6]]);
+  // stump left after felling a tree
+  lib['stump'] = merge([paint(at(new THREE.CylinderGeometry(0.2, 0.26, 0.32, 8), 0, 0.16, 0), 0x5b4a3a, 0.15), paint(at(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 8), 0, 0.33, 0), 0xc9a878, 0.1)]);
+  const flowers: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 5; i++) { const a = i * 1.3, r = 0.08 + (i % 3) * 0.06; flowers.push(paint(at(new THREE.CylinderGeometry(0.008, 0.008, 0.25, 3), Math.cos(a) * r, 0.12, Math.sin(a) * r), 0x4a6a2a)); flowers.push(paint(at(new THREE.IcosahedronGeometry(0.035, 0), Math.cos(a) * r, 0.26, Math.sin(a) * r), 0xffffff, 0.1)); }
+  lib['flowers'] = merge(flowers);
   // maqui bush with dark berries
   const bush: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 4; i++) bush.push(paint(jitterVerts(at(new THREE.IcosahedronGeometry(0.38, 1), Math.cos(i * 1.7) * 0.25, 0.35 + (i % 2) * 0.12, Math.sin(i * 1.7) * 0.25, 1, 0.8, 1), 0.08, i + 1), 0x3f5e2c, 0.2, i + 5));
@@ -104,6 +138,9 @@ export class NatureRenderer {
   private material: THREE.MeshStandardMaterial;
   private foliage: THREE.MeshStandardMaterial;
   private amounts = new Map<number, number>();
+  private shoreTiles: { mesh: THREE.InstancedMesh; i: number; tx: number; tz: number; base: THREE.Color }[] = [];
+  private stumps: THREE.InstancedMesh;
+  private stumpCount = 0;
 
   constructor(private world: World, quality: 'low' | 'medium' | 'high') {
     this.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: false });
@@ -137,6 +174,9 @@ export class NatureRenderer {
     for (const e of world.state.entities) if (e.node) this.addNode(e);
     this.flush();
     this.buildGroundCover(quality, grassMat);
+    this.stumps = new THREE.InstancedMesh(this.propLib['stump'], this.material, 600);
+    this.stumps.count = 0; this.stumps.castShadow = true; this.stumps.receiveShadow = true;
+    this.group.add(this.stumps);
   }
 
   private keyOf(e: Entity): Key {
@@ -188,13 +228,14 @@ export class NatureRenderer {
   }
 
   private buildGroundCover(quality: 'low' | 'medium' | 'high', mat: THREE.Material) {
-    const n = quality === 'high' ? 9000 : quality === 'medium' ? 4500 : 0;
-    if (!n) return;
+    const n = quality === 'high' ? 22000 : quality === 'medium' ? 11000 : 3500;
     const t = this.world.terrain;
     const rng = new Rng(99);
     const grass = new THREE.InstancedMesh(this.propLib['grass'], mat, n);
     const ferns = new THREE.InstancedMesh(this.propLib['fern'], mat, Math.floor(n / 4));
     const cop = new THREE.InstancedMesh(this.propLib['copihue'], this.material, 160);
+    const flowers = new THREE.InstancedMesh(this.propLib['flowers'], mat, Math.floor(n / 25));
+    let fl = 0;
     let gi = 0, fi = 0, ci = 0;
     for (let tries = 0; tries < n * 6 && (gi < n || fi < ferns.count); tries++) {
       const x = rng.next() * MAP_SIZE, z = rng.next() * MAP_SIZE;
@@ -207,9 +248,15 @@ export class NatureRenderer {
       this.dummy.scale.set(s, s, s);
       this.dummy.updateMatrix();
       if (b === Biome.Meadow && gi < n) {
-        const base = new THREE.Color().setHSL(0.2 + rng.next() * 0.06, 0.35 + rng.next() * 0.15, 0.3 + rng.next() * 0.1);
+        const dry = rng.next() < 0.3;
+        const base = new THREE.Color().setHSL(dry ? 0.13 + rng.next() * 0.03 : 0.2 + rng.next() * 0.07, dry ? 0.42 : 0.4 + rng.next() * 0.2, dry ? 0.42 + rng.next() * 0.08 : 0.3 + rng.next() * 0.12);
         grass.setMatrixAt(gi, this.dummy.matrix);
         this.groundTiles.push({ mesh: grass, i: gi, tx: i, tz: j, base }); gi++;
+        if (fl < flowers.count && rng.next() < 0.05) {
+          const fc = new THREE.Color([0xf2efe4, 0xe8d24a, 0xb58ad0, 0xe9e2f0][Math.floor(rng.next() * 4)]);
+          flowers.setMatrixAt(fl, this.dummy.matrix);
+          this.groundTiles.push({ mesh: flowers, i: fl, tx: i, tz: j, base: fc }); fl++;
+        }
       } else if (b === Biome.Forest && fi < ferns.count) {
         const base = new THREE.Color().setHSL(0.24 + rng.next() * 0.05, 0.45, 0.22 + rng.next() * 0.08);
         ferns.setMatrixAt(fi, this.dummy.matrix);
@@ -217,9 +264,48 @@ export class NatureRenderer {
         if (ci < cop.count && rng.next() < 0.08) { cop.setMatrixAt(ci, this.dummy.matrix); cop.setColorAt(ci, new THREE.Color(1, 1, 1)); ci++; }
       }
     }
-    grass.count = gi; ferns.count = fi; cop.count = ci;
-    for (const m of [grass, ferns, cop]) { m.receiveShadow = true; this.group.add(m); this.ground.push(m); }
+    grass.count = gi; ferns.count = fi; cop.count = ci; flowers.count = fl;
+    for (const m of [grass, ferns, cop, flowers]) { m.receiveShadow = true; this.group.add(m); this.ground.push(m); }
     this.recolorGround(0);
+    this.buildShoreRocks();
+  }
+
+  /** Decorative mossy boulders along the waterline (purely visual, no gameplay effect). */
+  private buildShoreRocks() {
+    const t = this.world.terrain, N = MAP_SIZE;
+    const rng = new Rng(4242);
+    const kinds = ['shoreRock', 'shoreRock2', 'shoreRock3'];
+    const meshes = kinds.map(k => new THREE.InstancedMesh(this.propLib[k], this.material, 1400));
+    const counts = [0, 0, 0];
+    for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+      const h = t.heights[j * (N + 1) + i];
+      if (h < WATER_LEVEL - 0.55 || h > WATER_LEVEL + 0.3) continue;
+      const b = t.biome[j * N + i];
+      if (b === Biome.Ford) continue; // keep the crossings clear
+      if (rng.next() > 0.65) continue;
+      const kI = Math.floor(rng.next() * 3);
+      if (counts[kI] >= 1400) continue;
+      const x = i + (rng.next() - 0.5) * 0.8, z = j + (rng.next() - 0.5) * 0.8;
+      const s = 0.3 + rng.next() * 0.55;
+      this.dummy.position.set(x, this.world.height(x, z) - 0.15 * s, z);
+      this.dummy.rotation.set((rng.next() - 0.5) * 0.3, rng.next() * 6.28, (rng.next() - 0.5) * 0.3);
+      this.dummy.scale.set(s, s * (0.8 + rng.next() * 0.4), s);
+      this.dummy.updateMatrix();
+      meshes[kI].setMatrixAt(counts[kI], this.dummy.matrix);
+      const c = 0.85 + rng.next() * 0.25;
+      meshes[kI].setColorAt(counts[kI], new THREE.Color(c, c, c));
+      this.shoreTiles.push({ mesh: meshes[kI], i: counts[kI], tx: i, tz: j, base: new THREE.Color(c, c, c) });
+      counts[kI]++;
+    }
+    meshes.forEach((m, k) => { m.count = counts[k]; m.castShadow = true; m.receiveShadow = true; this.group.add(m); });
+    this.recolorShore();
+  }
+
+  private recolorShore() {
+    const c = new THREE.Color();
+    for (const r of this.shoreTiles) { c.copy(r.base); if (!this.world.isExplored(r.tx, r.tz)) c.multiplyScalar(0.3); r.mesh.setColorAt(r.i, c); }
+    const seen = new Set<THREE.InstancedMesh>();
+    for (const r of this.shoreTiles) if (!seen.has(r.mesh)) { seen.add(r.mesh); if (r.mesh.instanceColor) r.mesh.instanceColor.needsUpdate = true; }
   }
 
   private recolorGround(season: number) {
@@ -258,13 +344,13 @@ export class NatureRenderer {
     this.syncTimer = 0.3;
     const recolorAll = exploredCount !== this.lastExplored && (Math.abs(exploredCount - this.lastExplored) > 30 || this.lastExplored < 0);
     const seasonChanged = season !== this.season;
-    if (seasonChanged || recolorAll) { this.season = season; this.recolorGround(season); }
+    if (seasonChanged || recolorAll) { this.season = season; this.recolorGround(season); this.recolorShore(); }
     // removed nodes
     for (const [id, slot] of this.slots) {
       if (this.world.byId.has(id)) continue;
       const zero = new THREE.Matrix4().makeScale(0, 0, 0);
       const mat = new THREE.Matrix4(); slot.mesh.getMatrixAt(slot.index, mat);
-      if (slot.low) this.spawnFaller(slot.mesh.geometry, mat);
+      if (slot.low) { this.spawnFaller(slot.mesh.geometry, mat); this.addStump(mat); }
       slot.mesh.setMatrixAt(slot.index, zero); slot.low?.setMatrixAt(slot.index, zero);
       for (const m of this.meshes.values()) if (m.high === slot.mesh) m.free.push(slot.index);
       this.slots.delete(id); this.amounts.delete(id);
@@ -280,6 +366,19 @@ export class NatureRenderer {
     }
     if (recolorAll) this.lastExplored = exploredCount;
     this.flush();
+  }
+
+  private addStump(m: THREE.Matrix4) {
+    const pos = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    m.decompose(pos, q, s);
+    if (s.x < 0.01) return;
+    const k = this.stumpCount % this.stumps.instanceMatrix.count;
+    this.dummy.position.copy(pos); this.dummy.quaternion.copy(q); this.dummy.scale.setScalar(s.x * 1.1);
+    this.dummy.updateMatrix();
+    this.stumps.setMatrixAt(k, this.dummy.matrix);
+    this.stumpCount++;
+    this.stumps.count = Math.min(this.stumpCount, this.stumps.instanceMatrix.count);
+    this.stumps.instanceMatrix.needsUpdate = true;
   }
 
   private spawnFaller(geo: THREE.BufferGeometry, m: THREE.Matrix4) {

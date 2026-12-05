@@ -54,6 +54,9 @@ export class Renderer {
   private envRT: THREE.WebGLRenderTarget | null = null;
   private envKey = '';
   private envT = 99;
+  private wear = new Float32Array((MAP_SIZE + 1) * (MAP_SIZE + 1));
+  private wearT = 0;
+  private wearDirty = 0;
 
   constructor(canvas: HTMLCanvasElement, private world: World, quality: Quality) {
     this.quality = quality;
@@ -235,6 +238,7 @@ export class Renderer {
 
     this.syncBuildings(dt, day);
     this.syncUnits(dt);
+    this.trackWear(dt);
     this.syncAnimals(dt);
     this.processSimEvents();
 
@@ -261,6 +265,35 @@ export class Renderer {
     this.sparks.update(dt, weather.wind * 0.5);
     this.precip.update(dt, t.x, t.z, weather.kind, weather.intensity, weather.wind, Math.min(40, this.cam.distance * 0.9));
     if (this.post) this.post.render(); else this.renderer.render(this.scene, this.cam.camera);
+  }
+
+  /** Footsteps slowly wear dirt paths into the grass; unused paths grow back. */
+  private trackWear(dt: number) {
+    const w = this.world;
+    this.wearT += dt;
+    if (this.wearT < 0.5) return;
+    const step = this.wearT; this.wearT = 0;
+    const W = MAP_SIZE + 1;
+    for (const e of w.state.entities) {
+      if (!e.unit || !e.unit.path.length) continue;
+      const i = Math.round(e.x), j = Math.round(e.z);
+      if (i < 0 || j < 0 || i >= W || j >= W) continue;
+      const k = j * W + i;
+      this.wear[k] = Math.min(1, this.wear[k] + 0.012 * step);
+      this.wearDirty += step;
+    }
+    if (this.wearDirty > 6) {
+      this.wearDirty = 0;
+      for (let k = 0; k < this.wear.length; k++) this.wear[k] *= 0.995;
+      // soften so paths are a couple of metres wide
+      const src = this.wear, out = new Float32Array(src.length);
+      for (let j = 1; j < W - 1; j++) for (let i = 1; i < W - 1; i++) {
+        const k = j * W + i;
+        out[k] = Math.max(src[k], (src[k - 1] + src[k + 1] + src[k - W] + src[k + W]) * 0.22);
+      }
+      this.wear = out;
+      this.terrain.setWear(this.wear);
+    }
   }
 
   /** Re-bake the image-based lighting from the sky when the season or the weather changes. */
