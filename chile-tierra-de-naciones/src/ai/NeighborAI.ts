@@ -104,7 +104,7 @@ export function updateNeighborAI(world: World, dt: number) {
   if (world.cal.season === 2) weights.push(['araucaria', 'food', need.food! * 1.2]);
   if (world.cal.season === 3) weights[0][2] = 0; // no berries in winter
   for (const u of units) {
-    if (u.unit!.task.type !== 'idle' || world.cal.isNight) continue;
+    const tt = u.unit!.task.type; if (tt !== 'idle' && tt !== 'gatherAtFire') continue;
     const total = weights.reduce((a, w) => a + w[2], 0);
     let r = world.random() * total, pick = weights[0];
     for (const w of weights) { r -= w[2]; if (r <= 0) { pick = w; break; } }

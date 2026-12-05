@@ -3,7 +3,7 @@
     "name": "Fogón comunitario",
     "localName": "kütral",
     "category": "comunidad",
-    "description": "Centro de la vida comunitaria. Punto de entrega de recursos. Durante la noche los habitantes desocupados se reúnen aquí y generan conocimiento. En invierno consume madera para dar abrigo.",
+    "description": "Centro de la vida comunitaria. Punto de entrega de recursos. Los habitantes desocupados se reúnen aquí y generan conocimiento. En invierno consume madera para dar abrigo.",
     "cost": { "wood": 20, "stone": 10 },
     "buildTime": 20,
     "footprint": [2, 2],

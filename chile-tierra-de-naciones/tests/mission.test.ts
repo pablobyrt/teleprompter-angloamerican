@@ -71,7 +71,7 @@ describe('misión 1 jugable de principio a fin', () => {
       if (w.state.missionStatus === 'lost') break;
     }
     const report = w.state.objectives.map(o => `${o.id}:${o.status}:${o.progress.toFixed(2)}`).join(' ');
-    console.log('Ganada a los', (wonAt / 60).toFixed(1), 'min ·', report, '· pob', w.units('player').length, '· IA', w.units('ai1').length, 'hab /', w.buildings('ai1').length, 'edif.');
+    console.log('Ganada a los', (wonAt / 60).toFixed(1), 'min ·', report, '· pob', w.units('player').length, '· IA', w.units('ai1').length, 'hab /', w.buildings('ai1').length, 'edif. · técnicas', w.faction('player').techs.length, '· saber', Math.floor(w.faction('player').stock.knowledge));
     expect(w.state.missionStatus).toBe('won');
     expect(wonAt).toBeGreaterThan(15 * 60);
     expect(wonAt).toBeLessThan(30 * 60);

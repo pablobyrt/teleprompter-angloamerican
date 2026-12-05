@@ -16,24 +16,27 @@ export interface CalendarInfo {
   daylight: number;     // 0..1 sun strength
 }
 
+/**
+ * There is no day/night cycle: it is always daytime. Only natural conditions change the light:
+ * the season sets the sun's height (low in winter, high in summer) and the weather adds clouds, fog or storms.
+ * Sun position per season, as a fraction of a day (0.5 = noon).
+ */
+const SEASON_SUN = [0.40, 0.44, 0.37, 0.34];
+
 export function calendar(time: number, startSeason = 0): CalendarInfo {
-  // the game starts at 07:00 of day 1
-  const t = time + DAY_LENGTH * 0.29;
   const seasonIndex = Math.floor(time / SEASON_LENGTH) + startSeason;
   const season = seasonIndex % 4;
   const year = Math.floor(seasonIndex / 4) + 1;
   const day = Math.floor((time % SEASON_LENGTH) / DAY_LENGTH) + 1;
-  const dayFraction = (t % DAY_LENGTH) / DAY_LENGTH;
-  const sun = Math.sin((dayFraction - 0.25) * Math.PI * 2); // -1..1, 1 at noon
-  const daylight = Math.max(0, Math.min(1, sun * 1.6 + 0.35));
+  const dayFraction = SEASON_SUN[season];
+  const daylight = 1;
   return {
     year, season, seasonName: SEASON_NAMES[season], day, dayFraction, seasonIndex,
     seasonProgress: (time % SEASON_LENGTH) / SEASON_LENGTH,
-    isNight: daylight < 0.25, daylight,
+    isNight: false, daylight,
   };
 }
 
 export function formatDate(c: CalendarInfo): string {
-  const h = Math.floor(c.dayFraction * 24), m = Math.floor((c.dayFraction * 24 - h) * 60);
-  return `Año ${c.year} · ${c.seasonName}, día ${c.day} · ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  return `Año ${c.year} · ${c.seasonName}, día ${c.day}`;
 }

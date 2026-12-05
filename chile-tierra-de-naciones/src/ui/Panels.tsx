@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useUI, saveSettings, Settings } from '../store/gameStore';
 import { getGame, quitToMenu } from './session';
 import { TECHS } from '../world/defs';
 import { costText, icon, rname } from './icons';
 import { Encyclopedia } from './Encyclopedia';
 import { LoadList } from './MainMenu';
+import { storageKind } from '../save/SaveSystem';
 import encyclopedia from '../data/encyclopedia.json';
 import type { ResourceId } from '../world/types';
 
@@ -37,7 +38,7 @@ function TechPanel() {
   const cats = encyclopedia.categories as Record<string, { label: string; color: string }>;
   return (
     <div className="techs">
-      <p className="muted">El conocimiento se acumula cuando los habitantes conversan junto al fogón por la noche y, en menor medida, con el trabajo diario. Tienes {Math.floor(hud.stock.knowledge)} {icon('knowledge')}.</p>
+      <p className="muted">El conocimiento se acumula cuando los habitantes desocupados conversan junto al fogón y, en menor medida, con el trabajo diario. Tienes {Math.floor(hud.stock.knowledge)} {icon('knowledge')}.</p>
       <div className="tech-grid">
         {Object.entries(TECHS).map(([id, t]) => {
           const owned = hud.techs.includes(id);
@@ -122,18 +123,29 @@ function SavePanel() {
   const [name, setName] = useState('Mi comunidad');
   const [msg, setMsg] = useState('');
   const [key, setKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [where, setWhere] = useState<string>('');
+  useEffect(() => { storageKind().then(k => setWhere(k)).catch(() => {}); }, []);
   const save = async (slot: string) => {
+    setBusy(true); setMsg('Guardando…');
     try { await getGame()?.save(slot, name || 'Partida'); setMsg('Guardado.'); setKey(k => k + 1); } catch (e) { setMsg('Error al guardar: ' + e); }
+    setBusy(false);
   };
   return (
     <div className="savepanel">
       <div className="row">
         <input value={name} onChange={e => setName(e.target.value)} maxLength={40} />
-        <button className="menu-btn small primary" onClick={() => save('slot-' + Date.now())}>Guardar como nueva</button>
+        <button className="menu-btn small primary" disabled={busy} onClick={() => save('slot-' + Date.now())}>Guardar como nueva</button>
       </div>
-      <small className="muted">El juego guarda automáticamente cada 2 minutos de juego en «Guardado automático». {msg}</small>
+      {msg && <div className={msg.startsWith('Error') ? 'error' : ''}>{msg}</div>}
+      <small className="muted">
+        {where === 'cloud' ? 'Las partidas se guardan en tu cuenta de Claude (solo tú las ves) y puedes seguirlas desde otro dispositivo.'
+          : where === 'local' ? 'Las partidas se guardan en este navegador.'
+          : where === 'memory' ? 'Este navegador no permite guardar datos: las partidas solo duran mientras la página esté abierta.' : 'Buscando dónde guardar…'}
+        {' '}Además, el juego guarda automáticamente cada 2 minutos de juego en «Guardado automático».
+      </small>
       <h3>Partidas guardadas</h3>
-      <LoadList key={key} inGame />
+      <LoadList key={key} inGame onSaved={setMsg} />
     </div>
   );
 }

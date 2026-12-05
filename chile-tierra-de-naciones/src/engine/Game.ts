@@ -168,7 +168,7 @@ export class Game {
     const units = w.units('player');
     const hud: Hud = {
       stock: { ...f.stock }, cap: w.storageCap('player'), pop: units.length, housing: w.housing('player'),
-      idle: units.filter(u => u.unit!.task.type === 'idle').length,
+      idle: units.filter(u => u.unit!.task.type === 'idle' || u.unit!.task.type === 'gatherAtFire').length,
       indicators: { ...f.indicators }, date: formatDate(w.cal), season: w.cal.season, weather: WEATHER_LABEL[st.weather.kind],
       growth: f.growth, explored: w.exploredFraction(), techs: [...f.techs], paused: this.paused, speed: this.speed, time: st.time,
       objectives: (w.mission?.objectives ?? []).map(o => { const s = st.objectives.find(x => x.id === o.id); return { id: o.id, text: o.text, status: s?.status ?? 'active', progress: s?.progress ?? 0, main: o.main }; }),

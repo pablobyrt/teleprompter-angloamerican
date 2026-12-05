@@ -9,8 +9,9 @@ let pending: { mode: GameMode; state: GameState | null } | null = null;
 
 export function requestStart(mode: GameMode, state: GameState | null = null) {
   audio.start();
+  setGame(null); // stop the running game, if any
   pending = { mode, state };
-  useUI.getState().set({ screen: 'loading', loadingText: 'Generando el valle…', panel: 'none', selection: { kind: 'none', units: [] }, notifications: [], event: null, hud: null, buildMode: null, introOpen: mode === 'campaign' && !state, learnQueue: [] });
+  useUI.getState().set({ session: useUI.getState().session + 1, screen: 'loading', loadingText: 'Generando el valle…', panel: 'none', selection: { kind: 'none', units: [] }, notifications: [], event: null, hud: null, buildMode: null, introOpen: mode === 'campaign' && !state, learnQueue: [] });
 }
 
 /** Called by GameScreen once its canvases exist. */

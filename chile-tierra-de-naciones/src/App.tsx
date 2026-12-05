@@ -4,5 +4,6 @@ import { GameScreen } from './ui/GameScreen';
 
 export function App() {
   const screen = useUI(s => s.screen);
-  return screen === 'menu' ? <MainMenu /> : <GameScreen />;
+  const session = useUI(s => s.session);
+  return screen === 'menu' ? <MainMenu /> : <GameScreen key={session} />;
 }

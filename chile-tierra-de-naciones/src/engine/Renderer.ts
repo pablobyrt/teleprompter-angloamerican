@@ -170,7 +170,7 @@ export class Renderer {
     windUniforms.uTime.value = this.time;
     windUniforms.uWind.value += ((0.25 + weather.wind * 1.2) - windUniforms.uWind.value) * Math.min(1, dt);
 
-    // --- lighting: day/night cycle, seasons and weather
+    // --- lighting: always daytime; the season sets the sun's height and the weather adds clouds/fog
     const ang = (cal.dayFraction - 0.25) * Math.PI * 2;
     const sunDir = new THREE.Vector3(Math.cos(ang) * 0.8, Math.sin(ang), 0.45 + (cal.season === 3 ? 0.35 : 0)).normalize();
     const day = cal.daylight;

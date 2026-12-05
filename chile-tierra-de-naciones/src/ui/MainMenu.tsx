@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import campaigns from '../data/campaigns.json';
 import { requestStart } from './session';
 import { listSaves, loadGame, deleteSave, SaveMeta } from '../save/SaveSystem';
+import { getGame } from './session';
 import { useUI } from '../store/gameStore';
 import { SettingsPanel } from './Panels';
 import { Encyclopedia } from './Encyclopedia';
@@ -94,13 +95,29 @@ function ModeList({ back }: { back: () => void }) {
   );
 }
 
-export function LoadList({ back, inGame }: { back?: () => void; inGame?: boolean }) {
+export function LoadList({ back, inGame, onSaved }: { back?: () => void; inGame?: boolean; onSaved?: (msg: string) => void }) {
   const [saves, setSaves] = useState<SaveMeta[] | null>(null);
   const [err, setErr] = useState('');
   const refresh = () => listSaves().then(setSaves).catch(e => setErr(String(e)));
   useEffect(() => { refresh(); }, []);
+  const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState<string | null>(null);
+  const overwrite = async (s: SaveMeta) => {
+    setBusy(true);
+    try { await getGame()?.save(s.slot, s.name); onSaved?.('Guardado.'); await refresh(); } catch (e) { setErr('Error al guardar: ' + e); }
+    setBusy(false);
+  };
+  const del = async (slot: string) => {
+    if (sure !== slot) { setSure(slot); return; }
+    setSure(null);
+    try { await deleteSave(slot); } catch (e) { setErr('Error al borrar: ' + e); }
+    refresh();
+  };
   const load = async (slot: string) => {
-    const s = await loadGame(slot);
+    setBusy(true);
+    let s = null;
+    try { s = await loadGame(slot); } catch (e) { setErr('Error al cargar: ' + e); setBusy(false); return; }
+    setBusy(false);
     if (!s) { setErr('La partida no es compatible con esta versión.'); return; }
     requestStart(s.mode, s);
   };
@@ -114,7 +131,11 @@ export function LoadList({ back, inGame }: { back?: () => void; inGame?: boolean
           {saves.map(s => (
             <li key={s.slot}>
               <div><b>{s.name}</b><small>{new Date(s.savedAt).toLocaleString('es-CL')} · {s.mode === 'campaign' ? 'Campaña' : s.mode === 'free' ? 'Modo libre' : 'Supervivencia'} · {fmt(s.time)} de juego · {s.population} hab.</small></div>
-              <div className="row"><button className="menu-btn small primary" onClick={() => load(s.slot)}>Cargar</button><button className="menu-btn small" onClick={() => deleteSave(s.slot).then(refresh)}>Borrar</button></div>
+              <div className="row">
+                <button className="menu-btn small primary" disabled={busy} onClick={() => load(s.slot)}>Cargar</button>
+                {inGame && s.slot !== 'auto' && <button className="menu-btn small" disabled={busy} onClick={() => overwrite(s)}>Sobrescribir</button>}
+                <button className="menu-btn small danger" disabled={busy} onClick={() => del(s.slot)} onBlur={() => setSure(null)}>{sure === s.slot ? '¿Borrar?' : 'Borrar'}</button>
+              </div>
             </li>
           ))}
         </ul>

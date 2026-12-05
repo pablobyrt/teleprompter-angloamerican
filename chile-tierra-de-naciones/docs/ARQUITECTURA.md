@@ -1,6 +1,6 @@
 # Arquitectura técnica
 
-Stack: **TypeScript · React 19 · Three.js · Vite · Zustand · IndexedDB · Vitest**.
+Stack: **TypeScript · React 19 · Three.js · Vite · Zustand · IndexedDB / almacén de claude.ai · Vitest**.
 
 ## Principio: simulación ⟂ renderizado ⟂ interfaz
 
@@ -34,7 +34,7 @@ Stack: **TypeScript · React 19 · Three.js · Vite · Zustand · IndexedDB · V
 | History | `data/encyclopedia.json`, `data/cultures.json`, `ui/Encyclopedia.tsx` | Fichas clasificadas con fuentes |
 | Audio | `audio/AudioSystem.ts` | Síntesis de ambiente, efectos y música |
 | UI | `ui/*.tsx`, `store/gameStore.ts` | HUD, minimapa, paneles, menús |
-| SaveSystem | `save/SaveSystem.ts` | IndexedDB, validación de versión |
+| SaveSystem | `save/SaveSystem.ts` | Nube de claude.ai o IndexedDB, compresión, validación de versión |
 
 ## Entidades y componentes
 
@@ -66,7 +66,12 @@ El paso de simulación es fijo (50 ms) y se subdivide cuando el juego corre a x2
 
 ## Guardado
 
-El estado completo es JSON plano; el terreno se regenera desde la semilla. Se guarda en IndexedDB (`chile-tierra-de-naciones/saves`) con metadatos y número de versión (`SAVE_VERSION`). Guardado automático cada 120 s de juego.
+El estado completo es JSON plano; el terreno se regenera desde la semilla. Hay dos destinos, elegidos al primer uso:
+
+- **Nube (artifact de claude.ai):** si existe `window.claude.use`, el juego pide las capacidades `db` y `user` y guarda en el subárbol privado del jugador: metadatos en `data/users/<id>/saves/meta/<slot>` y el estado comprimido con gzip + base64 (≈65 KB) en trozos de hasta 180 000 caracteres en `data/users/<id>/blobs/chunks/<slot>.<n>` (límite del almacén: 256 KiB por documento).
+- **Local:** IndexedDB (`chile-tierra-de-naciones/saves`). Si tampoco está disponible, las partidas quedan en memoria durante la visita y la interfaz lo advierte.
+
+Cada partida lleva metadatos y número de versión (`SAVE_VERSION`). Las escrituras se hacen de a una. Guardado automático cada 120 s de juego. Cargar una partida desde dentro del juego reinicia la pantalla de juego (`session` en el store).
 
 ## Sustitución de recursos gráficos y sonoros
 

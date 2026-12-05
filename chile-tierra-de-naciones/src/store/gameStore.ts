@@ -44,6 +44,8 @@ interface UIState {
   placeOk: boolean;
   minimapOpen: boolean;
   learnQueue: string[];
+  /** Incremented on every game start so the game screen remounts (also when loading from inside a game). */
+  session: number;
   set: (p: Partial<UIState>) => void;
 }
 
@@ -58,7 +60,7 @@ export const useUI = create<UIState>(set => ({
   selection: { kind: 'none', units: [] }, notifications: [], event: null,
   panel: 'none', encyclopediaEntry: null, buildMode: null, buildError: null, hover: null,
   settings: { ...defaultSettings, ...(savedSettings ?? {}) },
-  introOpen: false, learnQueue: [],
+  introOpen: false, learnQueue: [], session: 0,
   touch: isTouch, compact: isCompact(), placeOk: false, minimapOpen: false,
   set: p => set(p),
 }));

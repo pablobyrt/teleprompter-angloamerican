@@ -98,7 +98,6 @@ function gatherRate(world: World, e: Entity, res: string): number {
   let r = res === 'wood' ? 0.75 : res === 'stone' ? 0.55 : res === 'clay' ? 0.7 : res === 'fibers' ? 0.9 : 1.0;
   r *= world.mult(e.owner, 'gather.' + res);
   if (f.stock.tools > 0) r *= 1.25;
-  if (world.cal.isNight) r *= 0.75;
   const w = world.state.weather.kind;
   if (w === 'rain') r *= 0.88; else if (w === 'storm') r *= 0.7; else if (w === 'snow') r *= 0.8;
   // learned trade: practice makes faster (aprender oficios), up to +30%
@@ -146,13 +145,14 @@ function updateUnit(world: World, e: Entity, dt: number) {
       if (u.timer > 4) {
         u.timer = 0;
         const f = world.faction(e.owner);
-        if (world.cal.isNight && Math.hypot(e.x - f.fireX, e.z - f.fireZ) > 3.5) { u.task = { type: 'gatherAtFire' }; break; }
         // autonomy: help a nearby construction site
         if (e.owner === 'player') {
           const site = world.buildings('player').find(b => !b.building!.done && world.distToBuilding(e.x, e.z, b) < 10);
           if (site) { u.task = { type: 'build', buildingId: site.id }; break; }
           if (u.carry && u.carry.amount > 0) { deliverNow(world, e); break; }
         }
+        // with nothing to do, people sit by the fogón and share knowledge
+        if (Math.hypot(e.x - f.fireX, e.z - f.fireZ) > 3.5) { u.task = { type: 'gatherAtFire' }; break; }
       }
       break;
     }
@@ -170,7 +170,6 @@ function updateUnit(world: World, e: Entity, dt: number) {
     }
     case 'gatherAtFire': {
       const f = world.faction(e.owner);
-      if (!world.cal.isNight) { goIdle(e); break; }
       const d = Math.hypot(e.x - f.fireX, e.z - f.fireZ);
       if (d > 3.2) {
         if (!u.path.length) {

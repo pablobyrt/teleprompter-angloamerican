@@ -7,9 +7,9 @@ Esta es la **primera versión jugable (0.1)**: Campaña I, misión **«El nacimi
 
 ![Asentamiento inicial](docs/captura-dia.png)
 
-| Invierno con temporal | Lof vecino (IA) | Noche de otoño |
+| Invierno con temporal | Lof vecino (IA) | Otoño |
 |---|---|---|
-| ![](docs/captura-invierno.png) | ![](docs/captura-lof-vecino.png) | ![](docs/captura-noche.png) |
+| ![](docs/captura-invierno.png) | ![](docs/captura-lof-vecino.png) | ![](docs/captura-otono.png) |
 
 *Capturas tomadas con renderizado por software (sin GPU); en un navegador con aceleración gráfica la imagen es más nítida.*
 
@@ -84,8 +84,8 @@ En pantallas pequeñas (menos de 900 px de ancho o 560 px de alto) la interfaz p
 
 - **Mundo 3D procedural** (128×128 casillas): río con vados, lago, bosque nativo (coigüe, roble, canelo, arrayán, araucaria), praderas fértiles, cordillera nevada, totorales, greda, piedra, maqui, fauna (pudú, huemul) y aves.
 - **Cámara isométrica en perspectiva** con zoom, rotación, inclinación y desplazamiento suavizados.
-- **Ciclo día/noche, cuatro estaciones** (nieve que cubre el valle en invierno), **clima** (lluvia, temporal, niebla, nieve, viento que mueve la vegetación), sombras dinámicas, humo de rukas y fogones, agua animada.
-- **Habitantes autónomos** con tareas: recolectar, cazar, transportar, construir, reparar, trabajar, explorar y reunirse junto al fogón de noche. Aprenden oficios con la práctica (más rápidos).
+- **Siempre de día, cuatro estaciones** (la altura del sol cambia con la estación) (nieve que cubre el valle en invierno), **clima** (lluvia, temporal, niebla, nieve, viento que mueve la vegetación), sombras dinámicas, humo de rukas y fogones, agua animada.
+- **Habitantes autónomos** con tareas: recolectar, cazar, transportar, construir, reparar, trabajar, explorar y reunirse junto al fogón cuando no tienen tarea (generan conocimiento). Aprenden oficios con la práctica (más rápidos).
 - **Cadenas productivas**: bosque → madera → taller (+piedra) → herramientas → construcción y recolección más rápidas; huerto → cosecha → almacén → alimentación; totora → fibras → techumbres, redes y abrigo.
 - **Construcción por etapas** visibles (terreno, cimientos, estructura, techumbre), con trabajadores, materiales y tiempo; reparación y desmantelamiento.
 - **Población e indicadores**: alimentación, salud, educación, felicidad, seguridad, empleo y cohesión. La población crece o disminuye según las condiciones (vivienda, alimento, frío, hambre).
@@ -93,7 +93,7 @@ En pantallas pequeñas (menos de 900 px de ancho o 560 px de alto) la interfaz p
 - **IA del lof vecino**: construye, recolecta, crece, desarrolla técnicas, propone intercambios según sus necesidades/excedentes y reclama si extraes recursos en su territorio. Su comportamiento depende de su situación, no de rasgos étnicos.
 - **Diplomacia y trafkintu**: contacto, obsequios, propuestas, relación que mejora o se deteriora.
 - **Eventos dinámicos con decisiones**: sequía, temporal, incendio, plaga, descubrimiento de recursos, familias que piden unirse, temblores, enfermedades invernales, viajeros.
-- **Guardado** manual y automático (cada 2 min de juego) en IndexedDB.
+- **Guardado** manual (nueva partida, sobrescribir, cargar, borrar) y automático (cada 2 min de juego). Como artifact de claude.ai se guarda en la cuenta del jugador (privado, accesible desde otros dispositivos); fuera de claude.ai, en IndexedDB del navegador.
 - **Audio procedural** (Web Audio): río, viento, lluvia, aves, insectos, fuego, herramientas, construcción y música original generativa por estación y hora.
 - **Calidad gráfica configurable** (sombras, vegetación menor, antialiasing, resolución).
 

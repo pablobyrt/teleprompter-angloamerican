@@ -24,11 +24,11 @@ export function updatePopulation(world: World, owner: OwnerId, dt: number) {
   s.food = Math.max(0, s.food - spoil);
   const starving = s.food <= 0.01;
 
-  // --- heating: in winter (and cold nights of autumn) the fires burn wood
-  const needHeat = winter || (world.cal.season === 2 && world.cal.isNight);
+  // --- heating: in winter (and, less, in autumn) the fires burn wood
+  const needHeat = winter || world.cal.season === 2;
   let cold = false;
   if (needHeat) {
-    const burn = pop * (0.5 / RATE_PERIOD) * dt * (winter ? 1 : 0.5) * diff;
+    const burn = pop * (0.5 / RATE_PERIOD) * dt * (winter ? 1 : 0.25) * diff;
     if (s.wood >= burn) s.wood -= burn; else { s.wood = 0; cold = true; }
   }
 
@@ -36,10 +36,10 @@ export function updatePopulation(world: World, owner: OwnerId, dt: number) {
   const homeless = Math.max(0, pop - housing);
   const busy = units.filter(u => { const t = u.unit!.task.type; return t !== 'idle' && t !== 'gatherAtFire' && t !== 'move'; }).length;
 
-  // --- knowledge: people gathered around the fire at night share knowledge
+  // --- knowledge: people resting together around the fogón share knowledge
   const atFire = units.filter(u => u.unit!.task.type === 'gatherAtFire' && Math.hypot(u.x - f.fireX, u.z - f.fireZ) < 3.6).length;
   if (atFire > 0) s.knowledge += atFire * 0.06 * dt * (1 + f.indicators.cohesion / 200);
-  // a smaller trickle from experience during the day
+  // a smaller trickle from experience at work
   s.knowledge += busy * 0.004 * dt;
 
   // --- indicators
