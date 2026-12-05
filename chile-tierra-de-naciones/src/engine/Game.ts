@@ -47,6 +47,12 @@ export class Game {
   private mouse = { x: 0, y: 0, inside: false };
   private placement: string | null = null;
   private placeTile = { tx: 0, tz: 0 };
+  // touch input state
+  private touches = new Map<number, { x: number; y: number; x0: number; y0: number }>();
+  private touchMode: 'none' | 'tap' | 'pan' | 'box' | 'gesture' = 'none';
+  private gesture: { d: number; a: number; cx: number; cy: number } | null = null;
+  private longPress: ReturnType<typeof setTimeout> | null = null;
+  private lastTap = { t: 0, x: 0, y: 0 };
   private floaters: { x: number; y: number; z: number; text: string; t: number; color: string }[] = [];
   private tutorialCtx: TutorialCtx = { cameraMoved: false, selection: [], panelsOpened: new Set() };
   private seenBuildings = new Set<string>();
@@ -237,6 +243,7 @@ export class Game {
     c.addEventListener('pointerdown', this.onDown);
     window.addEventListener('pointermove', this.onMove);
     window.addEventListener('pointerup', this.onUp);
+    window.addEventListener('pointercancel', this.onCancel);
     c.addEventListener('wheel', this.onWheel, { passive: false });
     c.addEventListener('contextmenu', e => e.preventDefault());
     c.addEventListener('pointerleave', () => { this.mouse.inside = false; this.renderer.cam.edge = { x: 0, y: 0 }; useUI.getState().set({ hover: null }); });
@@ -246,12 +253,105 @@ export class Game {
     window.addEventListener('blur', () => this.renderer.cam.keys.clear());
   }
 
+
+  // ------------------------------------------------------------------ touch input
+  // 1 finger: tap = select / order · drag = pan · long press + drag = box selection
+  // 2 fingers: pinch = zoom · twist = rotate · move together = pan
+  private onCancel = (e: PointerEvent) => { if (e.pointerType === 'touch' && this.touches.has(e.pointerId)) this.touchUp(e, true); };
+
+  private clearLongPress() { if (this.longPress) { clearTimeout(this.longPress); this.longPress = null; } }
+
+  private gestureInfo() {
+    const [a, b] = [...this.touches.values()];
+    return { d: Math.hypot(b.x - a.x, b.y - a.y), a: Math.atan2(b.y - a.y, b.x - a.x), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+  }
+
+  private touchDown(e: PointerEvent, x: number, y: number) {
+    useUI.getState().set({ touch: true, hover: null });
+    this.renderer.cam.edge = { x: 0, y: 0 };
+    try { this.canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    this.touches.set(e.pointerId, { x, y, x0: x, y0: y });
+    if (this.touches.size === 1) {
+      this.touchMode = 'tap';
+      this.clearLongPress();
+      if (!this.placement) this.longPress = setTimeout(() => {
+        if (this.touchMode !== 'tap') return;
+        this.touchMode = 'box';
+        this.drag = { x0: x, y0: y, x1: x, y1: y, active: true };
+        try { navigator.vibrate?.(15); } catch { /* ignore */ }
+      }, 450);
+    } else if (this.touches.size === 2) {
+      this.clearLongPress();
+      this.drag = null;
+      this.touchMode = 'gesture';
+      this.gesture = this.gestureInfo();
+    }
+  }
+
+  private touchMove(e: PointerEvent, x: number, y: number) {
+    const t = this.touches.get(e.pointerId)!;
+    const px = t.x, py = t.y;
+    t.x = x; t.y = y;
+    if (this.touchMode === 'gesture' && this.touches.size >= 2 && this.gesture) {
+      const g = this.gestureInfo();
+      if (this.gesture.d > 0 && g.d > 0) this.renderer.cam.zoom(Math.log(this.gesture.d / g.d) / Math.log(1.0015));
+      let da = g.a - this.gesture.a;
+      while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+      this.renderer.cam.rotate(-da);
+      this.renderer.cam.pan(g.cx - this.gesture.cx, g.cy - this.gesture.cy);
+      this.gesture = g;
+      this.tutorialCtx.cameraMoved = true;
+      return;
+    }
+    if (this.touchMode === 'tap' && Math.hypot(x - t.x0, y - t.y0) > 10) { this.touchMode = 'pan'; this.clearLongPress(); }
+    if (this.touchMode === 'pan') { this.renderer.cam.pan(x - px, y - py); this.tutorialCtx.cameraMoved = true; }
+    if (this.touchMode === 'box' && this.drag) { this.drag.x1 = x; this.drag.y1 = y; }
+  }
+
+  private touchUp(e: PointerEvent, cancelled: boolean) {
+    const t = this.touches.get(e.pointerId)!;
+    this.touches.delete(e.pointerId);
+    this.clearLongPress();
+    if (this.touchMode === 'gesture') {
+      // keep panning with the remaining finger, never treat the end of a gesture as a tap
+      this.touchMode = this.touches.size ? 'pan' : 'none';
+      this.gesture = null;
+      return;
+    }
+    if (this.touches.size) return;
+    const mode = this.touchMode;
+    this.touchMode = 'none';
+    if (cancelled) { this.drag = null; return; }
+    if (mode === 'box' && this.drag) {
+      const d = this.drag; this.drag = null;
+      if (Math.abs(d.x1 - d.x0) + Math.abs(d.y1 - d.y0) > 12) this.boxSelect(d, false);
+      else this.tap(t.x, t.y);
+    } else if (mode === 'tap') this.tap(t.x, t.y);
+  }
+
+  private tap(x: number, y: number) {
+    this.mouse.x = x; this.mouse.y = y;
+    if (this.placement) { this.updateGhost(); return; } // the ghost moves where you tap; confirm with the ✓ button
+    const now = performance.now();
+    const dbl = now - this.lastTap.t < 320 && Math.hypot(x - this.lastTap.x, y - this.lastTap.y) < 30;
+    this.lastTap = { t: now, x, y };
+    const { entity } = this.pickAt(x, y);
+    const ownUnits = this.selection.filter(id => { const e = this.world.get(id); return e?.unit && e.owner === 'player'; });
+    if (entity?.unit && entity.owner === 'player') { this.clickSelect(x, y, false, dbl); return; }
+    if (ownUnits.length) { this.command(x, y, false); return; }
+    this.clickSelect(x, y, false, false);
+  }
+
+  /** Touch placement: confirm the building at the ghost position. */
+  confirmPlacement() { this.place(false); }
+
   private onWheel = (e: WheelEvent) => { e.preventDefault(); this.renderer.cam.zoom(e.deltaY); this.tutorialCtx.cameraMoved = true; };
 
   private onDown = (e: PointerEvent) => {
     audio.start();
     const r = this.canvas.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (e.pointerType === 'touch') { this.touchDown(e, x, y); return; }
     if (e.button === 0) {
       if (this.placement) { this.place(e.shiftKey); return; }
       this.drag = { x0: x, y0: y, x1: x, y1: y, active: false };
@@ -266,6 +366,7 @@ export class Game {
   private onMove = (e: PointerEvent) => {
     const r = this.canvas.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (e.pointerType === 'touch') { if (this.touches.has(e.pointerId)) this.touchMove(e, x, y); return; }
     this.mouse.x = x; this.mouse.y = y;
     const inside = x >= 0 && y >= 0 && x <= r.width && y <= r.height;
     // edge scroll only when the pointer is over the game view (not panels)
@@ -295,6 +396,7 @@ export class Game {
   };
 
   private onUp = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') { if (this.touches.has(e.pointerId)) this.touchUp(e, false); return; }
     if (e.button === 0 && this.drag) {
       const d = this.drag; this.drag = null;
       if (d.active) this.boxSelect(d, e.shiftKey); else this.clickSelect(d.x0, d.y0, e.shiftKey, e.detail >= 2);
@@ -424,6 +526,7 @@ export class Game {
 
   setSelection(ids: number[]) { this.selection = ids; this.tutorialCtx.selection = ids; useUI.getState().set({ selection: this.selectionInfo() }); }
   selectEntity(id: number, focus = true) { const e = this.world.get(id); if (!e) return; this.setSelection([id]); if (focus) this.renderer.cam.focus(e.x, e.z); }
+  clearSelection() { this.setSelection([]); }
 
   private command(px: number, py: number, queue: boolean) {
     const units = this.selection.map(id => this.world.get(id)).filter(e => e?.unit && e.owner === 'player') as Entity[];
@@ -455,6 +558,7 @@ export class Game {
       useUI.getState().set({ buildError: `${def.name}: faltan ${miss.join(', ')}` }); audio.sfx('error', 0.6); return;
     }
     this.placement = type;
+    if (useUI.getState().touch) { this.mouse.x = this.canvas.clientWidth / 2; this.mouse.y = this.canvas.clientHeight / 2; }
     useUI.getState().set({ buildMode: type });
   }
   cancelPlacement() { this.placement = null; this.renderer.setGhost(null); useUI.getState().set({ buildMode: null, buildError: null }); }
@@ -468,7 +572,7 @@ export class Game {
     const chk = checkPlacement(this.world, 'player', this.placement, tx, tz);
     this.renderer.setGhost(this.placement, tx, tz, chk.ok);
     const err = chk.ok ? (chk.fertility !== undefined && this.placement === 'huerto' ? `Fertilidad del suelo: ${Math.round(chk.fertility * 100)}%` : null) : chk.reason!;
-    if (useUI.getState().buildError !== err) useUI.getState().set({ buildError: err });
+    if (useUI.getState().buildError !== err || useUI.getState().placeOk !== chk.ok) useUI.getState().set({ buildError: err, placeOk: chk.ok });
   }
 
   private place(keep: boolean) {
@@ -616,6 +720,8 @@ export class Game {
     cancelAnimationFrame(this.raf);
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerup', this.onUp);
+    window.removeEventListener('pointercancel', this.onCancel);
+    this.clearLongPress();
     window.removeEventListener('keydown', this.onKey);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('resize', this.onResize);

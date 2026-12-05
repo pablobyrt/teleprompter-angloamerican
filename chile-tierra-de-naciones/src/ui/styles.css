@@ -238,3 +238,62 @@ kbd { background: #3a3024; border: 1px solid var(--line); border-radius: 4px; pa
   .indicators { display: none; }
   .build-grid { grid-template-columns: repeat(3, 72px); }
 }
+
+/* ---------- touch + compact (phones / small tablets) */
+.game { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.selection { position: relative; }
+.desel { position: absolute; top: 4px; right: 4px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); border-radius: 50%; width: 26px; height: 26px; padding: 0; font-size: 12px; z-index: 1; }
+.placebar { position: absolute; left: 50%; transform: translateX(-50%); bottom: 150px; display: flex; gap: 8px; align-items: center; background: var(--panel); border: 1px solid var(--gold); border-radius: 10px; padding: 6px 8px; z-index: 5; font-size: 13px; }
+.placebar span { color: var(--ink-dim); padding: 0 4px; }
+.placebar button { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.07); font-weight: 600; }
+.placebar button.ok { background: linear-gradient(180deg, #6e8a46, #4a6230); border-color: #9cc58a; }
+.top-actions button.on { border-color: var(--gold); background: rgba(214, 176, 106, 0.2); }
+.game.touch .sel-actions button, .game.touch .workers button, .game.touch .chip { min-height: 36px; }
+.game.touch .desel { width: 34px; height: 34px; }
+.game.touch .menu-btn, .game.touch .panel-head button { min-height: 44px; }
+
+.game.compact .topbar { height: auto; flex-wrap: wrap; gap: 4px 6px; padding: 3px 6px; font-size: 12px; }
+.game.compact .res-group { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.game.compact .res-group::-webkit-scrollbar { display: none; }
+.game.compact .res { min-width: 0; padding: 2px 5px; flex: none; }
+.game.compact .res.pop { min-width: 0; }
+.game.compact .indicators { display: none; }
+.game.compact .date { margin-left: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+.game.compact .date .weather { display: none; }
+.game.compact .speed button, .game.compact .top-actions button { min-width: 34px; min-height: 32px; padding: 2px 6px; }
+.game.compact .notes { top: 118px; left: auto; right: 6px; width: min(240px, 36vw); align-items: flex-end; }
+.game.compact .note { font-size: 11.5px; padding: 5px 8px; }
+.game.compact .missions-panel { top: 76px; right: 6px; width: min(260px, 46vw); font-size: 12px; padding: 6px 8px; max-height: 48vh; overflow: auto; }
+.game.compact .missions-panel.closed { width: auto; }
+.game.compact .missions-panel.closed .mp-head b { display: inline-block; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; margin-right: 6px; }
+.game.compact .tutorial { top: 76px; left: 6px; transform: none; width: min(420px, 58vw); font-size: 12px; padding: 6px 10px; z-index: 4; }
+.game.compact .tutorial p { margin-top: 4px; line-height: 1.35; }
+.game.compact .minimap { left: 6px; bottom: auto; top: 76px; z-index: 6; }
+.game.compact .minimap canvas { width: 150px; height: 150px; }
+.game.compact .bottombar { left: 6px; right: 6px; bottom: 6px; flex-direction: column; align-items: stretch; gap: 6px; }
+.game.compact .build-toggle { align-self: flex-start; min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; }
+.game.compact .build-toggle.on { border-color: var(--gold); }
+.game.compact .build { padding: 6px; }
+.game.compact .build-grid { display: flex; overflow-x: auto; gap: 6px; scrollbar-width: none; }
+.game.compact .bbtn { flex: none; width: 76px; min-height: 64px; }
+.game.compact .build-hint { position: static; white-space: normal; margin-bottom: 6px; }
+.game.compact .selection { max-width: none; min-height: 0; max-height: 34vh; overflow: auto; padding: 8px 40px 8px 10px; font-size: 12.5px; }
+.game.compact .sel-unit, .game.compact .sel-building { flex-wrap: wrap; }
+.game.compact .portrait { width: 40px; height: 40px; font-size: 26px; }
+.game.compact .sel-actions { min-width: 0; flex-direction: row; flex-wrap: wrap; width: 100%; }
+.game.compact .workers { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.game.compact .placebar { bottom: auto; top: 80px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: 96vw; }
+.game.compact .learn { right: 6px; left: 6px; width: auto; bottom: 70px; }
+.game.compact .modal { padding: 16px; max-height: 92vh; overflow: auto; width: 96vw; }
+.game.compact .modal p { font-size: 14px; line-height: 1.45; }
+.game.compact .end-stats { flex-wrap: wrap; }
+.game.compact .panel, .game.compact .panel.wide { width: 100vw; max-height: 100%; height: 100%; border-radius: 0; }
+.game.compact .panel-back { align-items: stretch; }
+.game.compact .ency-body { flex-direction: column; min-height: 0; }
+.game.compact .ency nav { width: 100%; max-height: 30vh; }
+.game.compact .ency-tabs { flex-wrap: wrap; }
+.game.compact .diplo-head { flex-wrap: wrap; }
+.game.compact .rel { width: 100%; }
+.game.compact .gamemenu { width: 100%; }
+@media (max-width: 600px) { .menu-list { width: min(320px, 92vw); } .menu-panel { padding: 14px; } }
+@media (max-width: 600px) { .game.compact .tutorial { width: calc(100vw - 12px); top: 112px; } .game.compact .notes { top: 160px; } }

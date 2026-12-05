@@ -67,6 +67,19 @@ npm test
 | Construir · conocimientos · diplomacia · enciclopedia | B · T · G · H |
 | Habitante desocupado · detener · desmantelar · centrar | . · X · Supr · Inicio |
 
+#### Pantalla táctil (teléfono / tablet)
+
+| Acción | Gesto |
+|---|---|
+| Seleccionar | Tocar · doble toque sobre un habitante: todos los visibles · mantener 0,5 s y arrastrar: rectángulo |
+| Ordenar | Con habitantes seleccionados, tocar un recurso, animal, obra o terreno |
+| Deseleccionar | Botón ✕ del panel inferior |
+| Mover · zoom · girar | Arrastrar un dedo · pellizcar · girar dos dedos |
+| Construir | 🔨 Construir → elegir edificio → tocar el terreno → ✓ Construir |
+| Minimapa | Botón 🗺 de la barra superior |
+
+En pantallas pequeñas (menos de 900 px de ancho o 560 px de alto) la interfaz pasa a un modo compacto: los recursos se desplazan horizontalmente, los objetivos se pliegan en una pestaña, los paneles ocupan toda la pantalla y el tutorial muestra instrucciones táctiles. En teléfonos, la calidad gráfica parte en «baja».
+
 ## Mecánicas implementadas
 
 - **Mundo 3D procedural** (128×128 casillas): río con vados, lago, bosque nativo (coigüe, roble, canelo, arrayán, araucaria), praderas fértiles, cordillera nevada, totorales, greda, piedra, maqui, fauna (pudú, huemul) y aves.

@@ -13,12 +13,18 @@ export function BottomBar() {
   const buildError = useUI(s => s.buildError);
   const stock = useUI(s => s.hud!.stock);
   const set = useUI(s => s.set);
+  const compact = useUI(s => s.compact);
+  const touch = useUI(s => s.touch);
+  const [buildOpen, setBuildOpen] = useState(false);
   const g = getGame();
   const placing = buildMode && buildMode !== 'open';
+  const showBuild = !compact || buildOpen || placing;
+  const verb = touch ? 'toca' : 'haz clic derecho sobre';
   return (
     <div className="bottombar">
-      <div className="build">
-        <div className="build-title">Construir <small>(B)</small></div>
+      {compact && <button className={`build-toggle ${showBuild ? 'on' : ''}`} onClick={() => { if (placing) g?.cancelPlacement(); setBuildOpen(!showBuild); }}>🔨 Construir</button>}
+      {showBuild && <div className="build">
+        {!compact && <div className="build-title">Construir <small>(B)</small></div>}
         <div className="build-grid">
           {BUILD_ORDER.map(id => {
             const d = BUILDINGS[id];
@@ -34,11 +40,12 @@ export function BottomBar() {
             );
           })}
         </div>
-        {placing && <div className={`build-hint ${buildError && !buildError.startsWith('Fertilidad') ? 'err' : ''}`}>{buildError ?? 'Clic izquierdo: ubicar · Shift: varios · Clic derecho / Esc: cancelar'}</div>}
+        {placing && (!touch || buildError) && <div className={`build-hint ${buildError && !buildError.startsWith('Fertilidad') ? 'err' : ''}`}>{buildError ?? (touch ? 'Toca el terreno y confirma con ✓' : 'Clic izquierdo: ubicar · Shift: varios · Clic derecho / Esc: cancelar')}</div>}
         {!placing && buildError && <div className="build-hint err" onClick={() => set({ buildError: null })}>{buildError}</div>}
-      </div>
-      <div className="selection">
-        {sel.kind === 'none' && <div className="sel-empty">Selecciona habitantes con clic izquierdo o arrastrando un rectángulo. Clic derecho sobre árboles, arbustos, rocas, totora, greda, animales u obras para asignar tareas.</div>}
+      </div>}
+      {(!compact || sel.kind !== 'none') && !(compact && showBuild) && <div className="selection">
+        {sel.kind !== 'none' && <button className="desel" onClick={() => g?.clearSelection()} title="Deseleccionar">✕</button>}
+        {sel.kind === 'none' && <div className="sel-empty">{touch ? 'Toca un habitante para seleccionarlo (doble toque: todos los visibles; mantén y arrastra: rectángulo). Luego toca árboles, arbustos, rocas, totora, greda, animales u obras para asignar tareas.' : 'Selecciona habitantes con clic izquierdo o arrastrando un rectángulo. Clic derecho sobre árboles, arbustos, rocas, totora, greda, animales u obras para asignar tareas.'}</div>}
         {sel.kind === 'units' && <UnitsPanel />}
         {sel.kind === 'building' && <BuildingPanel />}
         {sel.kind === 'node' && sel.node && (
@@ -46,13 +53,13 @@ export function BottomBar() {
             <b>{sel.node.label}</b>
             <div>{sel.node.resource}: {sel.node.amount} / {sel.node.max}</div>
             {sel.node.note && <small>{sel.node.note}</small>}
-            <small>Selecciona habitantes y haz clic derecho aquí para recolectar.</small>
+            <small>Selecciona habitantes y {verb} este recurso para recolectar.</small>
           </div>
         )}
         {sel.kind === 'animal' && sel.animal && (
-          <div className="sel-node"><b>{sel.animal.species}</b><div>Alimento: {sel.animal.food}</div><small>Selecciona habitantes y haz clic derecho sobre el animal para cazarlo.</small></div>
+          <div className="sel-node"><b>{sel.animal.species}</b><div>Alimento: {sel.animal.food}</div><small>Selecciona habitantes y {verb} el animal para cazarlo.</small></div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

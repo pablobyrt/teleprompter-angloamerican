@@ -18,6 +18,8 @@ const SEASON_ICON = ['🌱', '☀️', '🍂', '❄️'];
 export function TopBar() {
   const hud = useUI(s => s.hud)!;
   const set = useUI(s => s.set);
+  const compact = useUI(s => s.compact);
+  const minimapOpen = useUI(s => s.minimapOpen);
   const g = getGame();
   return (
     <div className="topbar">
@@ -56,6 +58,7 @@ export function TopBar() {
         <button onClick={() => set({ panel: 'diplomacy' })} title="Diplomacia (G)">🤝</button>
         <button onClick={() => set({ panel: 'encyclopedia' })} title="Enciclopedia (H)">📖</button>
         <button onClick={() => set({ panel: 'save' })} title="Guardar / cargar">💾</button>
+        {compact && <button className={minimapOpen ? 'on' : ''} onClick={() => set({ minimapOpen: !minimapOpen })} title="Minimapa">🗺</button>}
         <button onClick={() => set({ panel: 'menu' })} title="Menú (Esc)">☰</button>
       </div>
     </div>
@@ -68,7 +71,9 @@ export function Notifications() {
   const [born] = useState(() => new Map<number, number>());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(i); }, []);
   for (const n of notes) if (!born.has(n.id)) born.set(n.id, Date.now());
-  const visible = notes.filter(n => now - (born.get(n.id) ?? now) < 9000);
+  const compact = useUI(s => s.compact);
+  let visible = notes.filter(n => now - (born.get(n.id) ?? now) < 9000);
+  if (compact) visible = visible.slice(-3);
   return (
     <div className="notes">
       {visible.map(n => (
@@ -80,7 +85,7 @@ export function Notifications() {
 
 export function MissionPanel() {
   const hud = useUI(s => s.hud)!;
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => !useUI.getState().compact);
   if (!hud.objectives.length) return (
     <div className="missions-panel compact"><b>{hud.missionTitle}</b><small>Sin objetivos obligatorios · explorado {Math.round(hud.explored * 100)}%</small></div>
   );
@@ -108,19 +113,23 @@ function Obj({ o }: { o: { text: string; status: string; progress: number } }) {
 export function TutorialBox() {
   const step = useUI(s => s.hud?.tutorialStep ?? -1);
   const intro = useUI(s => s.introOpen);
-  if (step < 0 || step >= TUTORIAL.length || intro) return null;
+  const touch = useUI(s => s.touch);
+  const [min, setMin] = useState(false);
+  const placing = useUI(s => (s.touch && !!s.buildMode && s.buildMode !== 'open') || (s.compact && s.minimapOpen));
+  if (step < 0 || step >= TUTORIAL.length || intro || placing) return null;
   const t = TUTORIAL[step];
   return (
     <div className="tutorial">
-      <div className="tut-head"><b>Tutorial {step + 1}/{TUTORIAL.length} · {t.title}</b><button onClick={() => getGame()?.skipTutorial()}>Saltar tutorial</button></div>
-      <p>{t.text}</p>
+      <div className="tut-head"><b onClick={() => setMin(!min)}>Tutorial {step + 1}/{TUTORIAL.length} · {t.title} {min ? '▸' : ''}</b><button onClick={() => getGame()?.skipTutorial()}>Saltar</button></div>
+      {!min && <p onClick={() => setMin(true)}>{touch ? t.touchText : t.text}</p>}
     </div>
   );
 }
 
 export function Tooltip() {
   const h = useUI(s => s.hover);
-  if (!h) return null;
+  const touch = useUI(s => s.touch);
+  if (!h || touch) return null;
   return <div className="tooltip" style={{ left: h.x + 16, top: h.y + 12 }}>{h.text}</div>;
 }
 
@@ -142,6 +151,7 @@ export function EventModal() {
 
 export function IntroModal() {
   const open = useUI(s => s.introOpen);
+  const touch = useUI(s => s.touch);
   if (!open) return null;
   const m = MISSIONS.mision1;
   return (
@@ -150,11 +160,15 @@ export function IntroModal() {
         <div className="modal-kicker">Campaña I · Los primeros habitantes</div>
         <h2>{m.title}</h2>
         {m.intro.map((p, i) => <p key={i}>{p}</p>)}
-        <div className="controls-help">
+        {touch ? <div className="controls-help">
+          <div><b>Tocar</b> seleccionar · con habitantes elegidos, <b>tocar</b> un recurso, animal u obra da la orden · <b>doble toque</b> todos en pantalla</div>
+          <div><b>Arrastrar un dedo</b> mover cámara · <b>pellizcar</b> zoom · <b>girar dos dedos</b> rotar</div>
+          <div><b>Mantener y arrastrar</b> selección múltiple · <b>✕</b> en el panel inferior deselecciona</div>
+        </div> : <div className="controls-help">
           <div><b>Clic izquierdo</b> seleccionar · <b>arrastrar</b> selección múltiple · <b>doble clic</b> todos en pantalla</div>
           <div><b>Clic derecho</b> ordenar (recolectar, cazar, construir, trabajar) · <b>arrastrar con clic derecho</b> girar cámara</div>
           <div><b>WASD / flechas</b> mover · <b>Q/E</b> girar · <b>R/F</b> inclinar · <b>rueda</b> zoom · <b>Espacio</b> pausa · <b>1/2/3</b> velocidad</div>
-        </div>
+        </div>}
         <button className="menu-btn primary" onClick={() => useUI.getState().set({ introOpen: false })}>Comenzar</button>
       </div>
     </div>

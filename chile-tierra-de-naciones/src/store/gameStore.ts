@@ -39,12 +39,19 @@ interface UIState {
   hover: { text: string; x: number; y: number } | null;
   settings: Settings;
   introOpen: boolean;
+  touch: boolean;
+  compact: boolean;
+  placeOk: boolean;
+  minimapOpen: boolean;
   learnQueue: string[];
   set: (p: Partial<UIState>) => void;
 }
 
 const savedSettings = (() => { try { return JSON.parse(localStorage.getItem('ctn-settings') ?? 'null'); } catch { return null; } })();
-export const defaultSettings: Settings = { quality: 'medium', master: 0.8, music: 0.5, sfx: 0.8, ambient: 0.7, edgeScroll: true, educational: true };
+const isTouch = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+export function isCompact() { return typeof window !== 'undefined' && (window.innerWidth < 900 || window.innerHeight < 560); }
+const smallScreen = typeof window !== 'undefined' && isTouch && Math.min(window.screen.width, window.screen.height) < 600;
+export const defaultSettings: Settings = { quality: smallScreen ? 'low' : 'medium', master: 0.8, music: 0.5, sfx: 0.8, ambient: 0.7, edgeScroll: true, educational: true };
 
 export const useUI = create<UIState>(set => ({
   screen: 'menu', loadingText: '', hud: null,
@@ -52,6 +59,7 @@ export const useUI = create<UIState>(set => ({
   panel: 'none', encyclopediaEntry: null, buildMode: null, buildError: null, hover: null,
   settings: { ...defaultSettings, ...(savedSettings ?? {}) },
   introOpen: false, learnQueue: [],
+  touch: isTouch, compact: isCompact(), placeOk: false, minimapOpen: false,
   set: p => set(p),
 }));
 
