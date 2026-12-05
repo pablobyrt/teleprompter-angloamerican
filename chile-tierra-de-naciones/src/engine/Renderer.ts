@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PostFX } from './PostFX';
 import type { World } from '../world/World';
 import type { Entity } from '../world/types';
 import { TerrainMesh } from '../terrain/TerrainMesh';
@@ -46,6 +47,13 @@ export class Renderer {
   selected = new Set<number>();
   quality: Quality;
   private time = 0;
+  private post: PostFX | null = null;
+  private pmrem: THREE.PMREMGenerator;
+  private envScene = new THREE.Scene();
+  private envSky: THREE.Mesh;
+  private envRT: THREE.WebGLRenderTarget | null = null;
+  private envKey = '';
+  private envT = 99;
 
   constructor(canvas: HTMLCanvasElement, private world: World, quality: Quality) {
     this.quality = quality;
@@ -56,13 +64,14 @@ export class Renderer {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.pmrem = new THREE.PMREMGenerator(this.renderer);
 
     this.cam = new CameraController(canvas.clientWidth / Math.max(1, canvas.clientHeight), (x, z) => world.height(x, z));
     const ps = world.player;
     this.cam.focus(ps.fireX + 2, ps.fireZ + 3, true);
 
     this.scene.fog = new THREE.Fog(0xb8c4c8, 60, 220);
-    this.hemi = new THREE.HemisphereLight(0xcfe0f0, 0x5a4a32, 0.9);
+    this.hemi = new THREE.HemisphereLight(0xcfe0f0, 0x5a4a32, 0.5);
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff0d8, 2.2);
     this.sun.castShadow = quality !== 'low';
@@ -76,12 +85,26 @@ export class Renderer {
     // sky dome with vertical gradient
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color(0x6f9cc8) }, bottom: { value: new THREE.Color(0xdfe6e4) } },
+      uniforms: { top: { value: new THREE.Color(0x6f9cc8) }, bottom: { value: new THREE.Color(0xdfe6e4) }, sunDir: { value: new THREE.Vector3(0.3, 0.8, 0.4) }, sunCol: { value: new THREE.Color(0xfff0d8) }, haze: { value: 0 } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(vP.y*1.6+0.15,0.0,1.0); gl_FragColor = vec4(mix(bottom, top, h),1.0); }',
+      fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform vec3 sunCol; uniform float haze; varying vec3 vP;
+        void main(){
+          vec3 d = normalize(vP);
+          float h = clamp(d.y * 1.6 + 0.15, 0.0, 1.0);
+          vec3 c = mix(bottom, top, pow(h, 0.8));
+          float s = max(dot(d, normalize(sunDir)), 0.0);
+          c += sunCol * (pow(s, 900.0) * 6.0 * (1.0 - haze) + pow(s, 24.0) * 0.35 + pow(s, 4.0) * 0.12) ;
+          c = mix(c, bottom, haze * 0.6 * (1.0 - h));
+          gl_FragColor = vec4(c, 1.0);
+        }`,
     });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 12), this.skyMat);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), this.skyMat);
     this.scene.add(this.sky);
+    // the same sky, alone in a scene, is baked into an environment map for image-based lighting
+    this.envSky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), this.skyMat);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(10, 24), new THREE.MeshBasicMaterial({ color: 0x4a4a30 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.5;
+    this.envScene.add(this.envSky, ground);
 
     this.terrain = new TerrainMesh(world.terrain);
     this.scene.add(this.terrain.mesh, this.terrain.water);
@@ -97,6 +120,7 @@ export class Renderer {
     this.marker.rotation.x = -Math.PI / 2; this.marker.visible = false;
     this.scene.add(this.marker);
     this.createBirds();
+    if (quality !== 'low') this.post = new PostFX(this.renderer, this.scene, this.cam.camera, quality);
     this.resize();
   }
 
@@ -106,6 +130,7 @@ export class Renderer {
     this.renderer.setSize(w, h, false);
     this.cam.camera.aspect = w / Math.max(1, h);
     this.cam.camera.updateProjectionMatrix();
+    this.post?.setSize(w, h);
   }
 
   showMarker(x: number, z: number, color = 0xffe08a) {
@@ -179,6 +204,11 @@ export class Renderer {
     const lightDir = sunDir.y > 0 ? sunDir : new THREE.Vector3(-sunDir.x, 0.6, 0.3).normalize(); // moonlight
     this.sun.position.set(t.x + lightDir.x * 80, t.y + lightDir.y * 80, t.z + lightDir.z * 80);
     this.sun.target.position.copy(t);
+    const half = THREE.MathUtils.clamp(this.cam.distance * 1.15, 18, 60);
+    const sc = this.sun.shadow.camera;
+    if (Math.abs(sc.right - half) > 1) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.updateProjectionMatrix(); }
+    this.skyMat.uniforms.sunDir.value.copy(sunDir);
+    this.skyMat.uniforms.haze.value = cloud;
     const warm = Math.max(0, 1 - Math.abs(Math.sin(ang)) * 1.6); // dawn/dusk warmth
     const sunCol = new THREE.Color(0xfff2de).lerp(new THREE.Color(0xffa860), warm * 0.7);
     if (sunDir.y <= 0) sunCol.set(0xa8bce8);
@@ -189,6 +219,8 @@ export class Renderer {
     const skyTop = new THREE.Color(0x1a2640).lerp(new THREE.Color(0x5f8fc0), day).lerp(new THREE.Color(0x8a9298), cloud * 0.8);
     const skyBot = new THREE.Color(0x34405a).lerp(new THREE.Color(0xdfe4e0), day).lerp(new THREE.Color(0xffb070), warm * day * 0.45).lerp(new THREE.Color(0xa8b0b2), cloud * 0.6);
     this.skyMat.uniforms.top.value.copy(skyTop); this.skyMat.uniforms.bottom.value.copy(skyBot);
+    this.skyMat.uniforms.sunCol.value.copy(sunCol);
+    this.updateEnvironment(dt, cal.season, weather.kind);
     const fog = this.scene.fog as THREE.Fog;
     fog.color.copy(skyBot);
     const fogNear = weather.kind === 'fog' ? 8 : weather.kind === 'snow' || weather.kind === 'storm' ? 25 : 70;
@@ -228,7 +260,23 @@ export class Renderer {
     this.smoke.update(dt, weather.wind * 0.8);
     this.sparks.update(dt, weather.wind * 0.5);
     this.precip.update(dt, t.x, t.z, weather.kind, weather.intensity, weather.wind, Math.min(40, this.cam.distance * 0.9));
-    this.renderer.render(this.scene, this.cam.camera);
+    if (this.post) this.post.render(); else this.renderer.render(this.scene, this.cam.camera);
+  }
+
+  /** Re-bake the image-based lighting from the sky when the season or the weather changes. */
+  private updateEnvironment(dt: number, season: number, weather: string) {
+    this.envT += dt;
+    const key = season + weather;
+    if (key === this.envKey && this.envT < 20) return;
+    if (key !== this.envKey && this.envT < 1.5 && this.envRT) return;
+    this.envKey = key; this.envT = 0;
+    this.sky.visible = false;
+    const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 50);
+    this.sky.visible = true;
+    this.envRT?.dispose();
+    this.envRT = rt;
+    this.scene.environment = rt.texture;
+    this.scene.environmentIntensity = 0.55;
   }
 
   private syncBuildings(dt: number, day: number) {
@@ -397,6 +445,9 @@ export class Renderer {
   }
 
   dispose() {
+    this.post?.dispose();
+    this.envRT?.dispose();
+    this.pmrem.dispose();
     this.nature.dispose();
     this.renderer.dispose();
     this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.geometry) m.geometry.dispose(); });

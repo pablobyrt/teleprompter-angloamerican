@@ -25,6 +25,7 @@ export class TerrainMesh {
   private snowAmount = 0;
   private season = -1;
   private exploredCount = -1;
+  private waterUniforms = { uTime: { value: 0 } };
 
   constructor(private t: TerrainData) {
     const N = t.size, W = N + 1;
@@ -68,6 +69,19 @@ export class TerrainMesh {
     geo.setAttribute('color', new THREE.BufferAttribute(this.colors, 3));
     geo.setIndex(idx);
     geo.computeVertexNormals();
+    // steep slopes show bare rock and earth; low-frequency variation breaks up large flat areas
+    const nrm = geo.attributes.normal.array as Float32Array;
+    const macro = new Noise2D(303);
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const k = j * W + i;
+      tmp.setRGB(this.baseColors[k * 3], this.baseColors[k * 3 + 1], this.baseColors[k * 3 + 2]);
+      const ny = nrm[k * 3 + 1];
+      const steep = 1 - THREE.MathUtils.smoothstep(ny, 0.72, 0.93);
+      if (steep > 0 && pos[k * 3 + 1] > WATER_LEVEL + 0.2) tmp.lerp(ny < 0.8 ? PALETTE.rock : PALETTE.soil, steep * 0.85);
+      const m = macro.fbm(i * 0.025, j * 0.025, 2);
+      tmp.multiplyScalar(0.94 + m * 0.14);
+      this.baseColors[k * 3] = tmp.r; this.baseColors[k * 3 + 1] = tmp.g; this.baseColors[k * 3 + 2] = tmp.b;
+    }
     this.geo = geo;
     const detail = groundDetail();
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: detail, roughness: 0.95, metalness: 0 });
@@ -79,9 +93,35 @@ export class TerrainMesh {
     this.waterTex = waterNormals();
     this.waterTex.repeat.set(24, 24);
     const wmat = new THREE.MeshStandardMaterial({
-      color: 0x2c4f57, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.86,
+      color: 0x2c4f57, roughness: 0.22, metalness: 0.0, envMapIntensity: 0.3, transparent: true, opacity: 0.9,
       normalMap: this.waterTex, normalScale: new THREE.Vector2(0.45, 0.45),
     });
+    // depth-aware water: shallow edges turn clear and green-brown, deep water dark blue-green,
+    // with animated foam where the water meets the shore
+    const half = new Uint16Array(W * W);
+    for (let k = 0; k < W * W; k++) half[k] = THREE.DataUtils.toHalfFloat(t.heights[k]);
+    const hTex = new THREE.DataTexture(half, W, W, THREE.RedFormat, THREE.HalfFloatType);
+    hTex.magFilter = hTex.minFilter = THREE.LinearFilter; hTex.needsUpdate = true;
+    const wu = this.waterUniforms;
+    wmat.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, { uTime: wu.uTime, uHeights: { value: hTex }, uSize: { value: W }, uLevel: { value: WATER_LEVEL - 0.08 } });
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          varying vec3 vWPos; uniform sampler2D uHeights; uniform float uSize, uLevel, uTime;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float ground = texture2D(uHeights, (vWPos.xz + 0.5) / uSize).r;
+          float depth = max(0.0, uLevel - ground);
+          vec3 shallow = vec3(0.16, 0.24, 0.18), deep = vec3(0.025, 0.07, 0.09);
+          diffuseColor.rgb = mix(shallow, deep, smoothstep(0.0, 1.4, depth));
+          float wave = sin(depth * 38.0 - uTime * 1.6 + sin(vWPos.x * 0.7 + uTime * 0.3) * 2.0);
+          float foam = smoothstep(0.16, 0.0, depth) * (0.35 + 0.35 * wave);
+          foam = max(foam, smoothstep(0.04, 0.0, depth) * 0.8);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.84, 0.82), clamp(foam, 0.0, 1.0) * 0.6);
+          diffuseColor.a = mix(0.4, 0.95, smoothstep(0.0, 0.9, depth)) + foam * 0.25;`);
+    };
     const wgeo = new THREE.PlaneGeometry(MAP_SIZE + 40, MAP_SIZE + 40, 1, 1);
     wgeo.rotateX(-Math.PI / 2);
     this.water = new THREE.Mesh(wgeo, wmat);
@@ -92,6 +132,7 @@ export class TerrainMesh {
   update(time: number, season: number, seasonProgress: number, seasonIndex: number, isExplored: (i: number, j: number) => boolean, exploredCount: number) {
     // animate water
     this.waterTex.offset.set(time * 0.012, time * 0.02);
+    this.waterUniforms.uTime.value = time;
     // snow progressively covers the valley during winter, melts in spring
     const targetSnow = season === 3 ? Math.min(1, seasonProgress * 3) : season === 0 && seasonIndex > 0 ? Math.max(0, 1 - seasonProgress * 4) : 0;
     const snowChanged = Math.abs(targetSnow - this.snowAmount) > 0.04;
